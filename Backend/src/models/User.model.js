@@ -22,9 +22,23 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Please provide a password"],
+      // required: [true, "Please provide a password"],
+      required: function () {
+        // Password is required only if the user is not signing up via Google OAuth
+        return !this.googleId;
+      },    
       minlength: [6, "Password must be at least 6 characters"],
       select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true, // Allows multiple null values
     },
     avatar: {
       type: String,
@@ -36,37 +50,42 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    refreshToken: {
-      type: String,
-      select: false,
-    },
-    isVerified: {
+    isEmailVerified: {
       type: Boolean,
       default: false,
-    },
-    otp: {
-      type: String,
-      select: false,
-    },
-    otpExpire: {
-      type: Date,
-      select: false,
-    },
-    lastVerificationSentAt: {
-      type: Date,
-      default: null,
-    },
-    passwordResetToken: {
-      type: String,
-      select: false,
-    },
-    passwordResetTokenExpire: {
-      type: Date,
-      select: false,
     },
     passwordChangedAt: {
       type: Date,
     },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+
+    // lastVerificationSentAt: {
+    //   type: Date,
+    //   default: null,
+    // },
+    // refreshToken: {
+    //   type: String,
+    //   select: false,
+    // },
+    // otp: {
+    //   type: String,
+    //   select: false,
+    // },
+    // otpExpire: {
+    //   type: Date,
+    //   select: false,
+    // },
+    // passwordResetToken: {
+    //   type: String,
+    //   select: false,
+    // },
+    // passwordResetTokenExpire: {
+    //   type: Date,
+    //   select: false,
+    // },
   },
   {
     timestamps: true,
@@ -75,23 +94,31 @@ const userSchema = new mongoose.Schema(
 
 // PASSWORD HASHING MIDDLEWARE
 
-userSchema.pre("save", async function () {
-  if (!this.isModified("password")) {
-    return;
-  }
+// userSchema.pre("save", async function () {
+//   if (!this.isModified("password")) {
+//     return;
+//   }
+//   try {
+//     this.password = await bcrypt.hash(this.password, 12);
+//     this.passwordChangedAt = Date.now();
+//   } catch (err) {
+//     throw err;
+//   }
+// });
 
-  try {
-    this.password = await bcrypt.hash(this.password, 12);
-    this.passwordChangedAt = Date.now();
-  } catch (err) {
-    throw err;
-  }
+userSchema.pre("save", async function (next) {
+  if (!this.isModified("password") || !this.password) return next();
+  this.password = await bcrypt.hash(this.password, 12);
+  this.passwordChangedAt = Date.now() - 1000; // Subtract 1 second to ensure the token is created after the password has been changed
+  next();
 });
+
 
 
 // PASSWORD COMPARISON METHOD
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false; // If password is not set (e.g., for Google OAuth users), return false
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
