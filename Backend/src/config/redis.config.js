@@ -1,11 +1,14 @@
 // src/config/redis.config.js
-import Redis from 'ioredis';
 import 'dotenv/config';
+
+import Redis from 'ioredis';
 
 const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
 
 export const connection = new Redis(redisUrl, {
-  maxRetriesPerRequest: null,
+  maxRetriesPerRequest: 3,
+  enableReadyCheck: true,
+  lazyConnect: true,
 });
 
 connection.on('connect', () => {
@@ -13,7 +16,7 @@ connection.on('connect', () => {
 });
 
 connection.on('error', (err) => {
-  console.error('❌ Redis connection Error:', err);
+  console.error('❌ Redis connection Error:', err.message);
 });
 
 export default Redis;
