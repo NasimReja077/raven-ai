@@ -7,7 +7,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "worker": "node emailWorker.js"
   },
   "repository": {
     "type": "git",
@@ -32,6 +33,7 @@
     "@mistralai/mistralai": "^2.1.2",
     "@mozilla/readability": "^0.6.0",
     "@pinecone-database/pinecone": "^7.1.0",
+    "amqplib": "^2.4.2",
     "axios": "^1.14.0",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.73.0",
@@ -44,19 +46,23 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.2",
     "express-validator": "^7.3.2",
-    "helmet": "^8.1.0",
+    "helmet": "^8.3.0",
     "ioredis": "^5.10.1",
     "jsdom": "22.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.3",
-    "morgan": "^1.10.1",
+    "morgan": "^1.12.1",
     "multer": "^2.1.1",
     "node-fetch": "^3.3.2",
     "nodemailer": "^8.0.4",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
     "pdf-parse": "^2.4.5",
     "puppeteer": "^24.40.0",
+    "rate-limit-redis": "^6.0.2",
     "redis": "^5.11.0",
     "tesseract.js": "^7.0.0",
+    "uuid": "^14.0.3",
     "youtube-transcript-plus": "^2.0.0"
   },
   "devDependencies": {
