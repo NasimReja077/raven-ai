@@ -12,6 +12,12 @@ export const transporter = nodemailer.createTransport({
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS,
      },
+     pool: true, // Use pooled connections for better performance
+     maxConnections: 5, // Maximum number of connections in the pool
+     maxMessages: 100, // Maximum number of messages per connection
+     connectionTimeout: 10000, // Connection timeout in milliseconds
+     greetingTimeout: 10000, // Greeting timeout in milliseconds
+     socketTimeout: 20000, // Socket timeout in milliseconds
 });
 
 // Verify connection configuration
@@ -21,7 +27,7 @@ export const emailAppConnection = async () =>{
           console.log("✅ Email server (SMTP) is ready to send messages")
           return true;
      } catch (error) {
-          console.error("❌ Email server connection failed:",error);
+          console.error("❌ Email server connection failed:", error.message);
           return false;
      }
 };
