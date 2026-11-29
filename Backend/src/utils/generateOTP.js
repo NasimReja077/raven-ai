@@ -1,32 +1,63 @@
-// src/utils/generateOTP.js
-import crypto from 'crypto';
+import crypto from "node:crypto";
+import { connection as redis } from "../config/redis.config.js";
+import { authConfig } from "../config/auth.config.js";
 
-// Generate a 6-digit OTP
-export const generateOTP = () => {
-  return crypto.randomInt(100000, 999999).toString();
+const otpKey = (email, purpose) => `auth:otp:${purpose}:${email.toLowerCase()}`;
+const attemptsKey = (email, purpose) => `auth:otp-attempts:${purpose}:${email.toLowerCase()}`;
+const cooldownKey = (email, purpose) => `auth:otp-resend:${purpose}:${email.toLowerCase()}`;
+
+const hmac = (email, purpose, otp) =>
+  crypto
+    .createHmac("sha256", process.env.OTP_SECRET || process.env.JWT_SECRET || "local-development-only")
+    .update(`${purpose}:${email.toLowerCase()}:${otp}`)
+    .digest();
+
+export const generateOTP = () => crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+
+export const createOTP = async (email, purpose = "verify") => {
+  const normalizedEmail = email.toLowerCase();
+  const otp = generateOTP();
+  const key = otpKey(normalizedEmail, purpose);
+  await redis
+    .multi()
+    .set(key, hmac(normalizedEmail, purpose, otp).toString("hex"), "EX", authConfig.otpTtlSeconds)
+    .set(attemptsKey(normalizedEmail, purpose), "0", "EX", authConfig.otpTtlSeconds)
+    .exec();
+  return { code: otp, expiresIn: authConfig.otpTtlSeconds };
 };
 
-// 1 hour expiry for OTP
-export const generateOTPExpire = () => {
-  return new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-}
+export const verifyOTP = async (email, otp, purpose = "verify") => {
+  const normalizedEmail = email.toLowerCase();
+  const key = otpKey(normalizedEmail, purpose);
+  const attempts = Number((await redis.get(attemptsKey(normalizedEmail, purpose))) || 0);
 
-// Generate password reset token
-export const generateResetToken = () => {
-  return crypto.randomBytes(32).toString('hex');
+  if (attempts >= authConfig.otpMaxAttempts) {
+    await redis.del(key, attemptsKey(normalizedEmail, purpose));
+    return { valid: false, reason: "Too many incorrect codes. Request a new code." };
+  }
+
+  const stored = await redis.get(key);
+  if (!stored) return { valid: false, reason: "Code expired or not found. Request a new code." };
+
+  const expected = hmac(normalizedEmail, purpose, otp);
+  const actual = Buffer.from(stored, "hex");
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+    const remaining = await redis.incr(attemptsKey(normalizedEmail, purpose));
+    if (remaining === 1) {
+      await redis.expire(attemptsKey(normalizedEmail, purpose), authConfig.otpTtlSeconds);
+    }
+    return {
+      valid: false,
+      reason:
+        remaining >= authConfig.otpMaxAttempts
+          ? "Too many incorrect codes. Request a new code."
+          : `Invalid code. ${authConfig.otpMaxAttempts - remaining} attempts remaining.`,
+    };
+  }
+
+  await redis.del(key, attemptsKey(normalizedEmail, purpose));
+  return { valid: true };
 };
 
-// 1 hour expiry for password reset tokens
-export const generateResetTokenExpire = () => {
-  return new Date(Date.now() + 60 * 60 * 1000); // 1 hour 
-}
-
-// Generate email verification token
-export const generateEmailVerificationToken = () => {
-  return crypto.randomBytes(32).toString('hex');
-};
-
-// 24 hour expiry for email verification tokens
-export const generateEmailVerificationTokenExpire = () => {
-  return new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-};
+export const reserveOTPResend = async (email, purpose = "verify") =>
+  redis.set(cooldownKey(email, purpose), "1", "EX", authConfig.otpResendCooldownSeconds, "NX");
