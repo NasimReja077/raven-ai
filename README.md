@@ -35,14 +35,14 @@ Inspired by the raven — the most intelligent bird, known for hoarding shiny th
 - **Chrome Extension** — Save any page with one click from your browser
 
 ### 🤖 AI Processing Pipeline
-- **Auto Summarization** — Generates 2-4 sentence summaries + punchy short notes via Mistral AI
+- **Auto Summarization** — Generates 2-4 sentence summaries + punchy short notes via Groq, with Gemini fallback
 - **Key Points Extraction** — Distills 5 key takeaways per save
 - **AI Tag Generation** — Automatically creates and assigns relevant tags
 - **Topics & Keywords** — Extracts broad topics and specific domain keywords
 - **Difficulty Rating** — Labels content as beginner / intermediate / advanced
 
 ### 🔎 Semantic Search
-- **Vector Embeddings** — Every save is embedded using Mistral's embedding model
+- **Vector Embeddings** — Every save is embedded using Gemini
 - **Pinecone Vector DB** — Fast approximate nearest-neighbor search across your vault
 - **Hybrid Search** — Combines semantic vector search with traditional text search
 - **Title/Tag Boosting** — Elevates exact matches above semantic results
@@ -55,7 +55,7 @@ Inspired by the raven — the most intelligent bird, known for hoarding shiny th
 ### 🎯 AI Clustering
 - **K-Means Clustering** — Groups semantically similar saves (K-Means++ initialization)
 - **DBSCAN Clustering** — Density-based clustering; handles noise/outliers
-- **AI-Generated Labels** — Each cluster gets a 2-4 word label from Mistral AI
+- **AI-Generated Labels** — Each cluster gets a 2-4 word label from Groq, with Gemini fallback
 - **Parameter Suggestion** — Auto-suggests optimal DBSCAN epsilon using k-distance graphs
 
 ### 📂 Organization
@@ -117,7 +117,7 @@ Inspired by the raven — the most intelligent bird, known for hoarding shiny th
 <td valign="top" width="33%">
 
 ### AI & Infrastructure
-- Mistral AI (LLM + Embeddings)
+- Groq (text generation) + Gemini (embeddings and text fallback)
 - Pinecone (Vector DB)
 - Render (Hosting)
 - MongoDB Atlas
@@ -159,7 +159,7 @@ raven-ai/
 │       ├── models/              # Mongoose schemas (User, SaveItem, Tag, Collection)
 │       ├── services/
 │       │   ├── scraper.service.js      # Web scraping pipeline
-│       │   ├── ai.service.js           # Mistral AI wrapper
+│       │   ├── ai.service.js           # Groq + Gemini provider wrapper
 │       │   ├── aiProcessor.service.js  # Full AI pipeline
 │       │   ├── embedding.service.js    # Vector processing + Pinecone
 │       │   ├── clustering.service.js   # K-Means clustering
@@ -186,7 +186,8 @@ raven-ai/
 - Node.js 20+
 - MongoDB Atlas account
 - Redis Cloud account (or local Redis)
-- Mistral AI API key — [console.mistral.ai](https://console.mistral.ai)
+- Groq API key — [console.groq.com/keys](https://console.groq.com/keys)
+- Gemini API key — [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
 - Pinecone account — [pinecone.io](https://pinecone.io)
 - Cloudinary account — [cloudinary.com](https://cloudinary.com)
 - Gmail account with App Password for email
@@ -233,12 +234,14 @@ CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-# AI
-MISTRAL_API_KEY=your_mistral_api_key
-
 REDIS_URL=your_redis_url
 
-MISTRAL_API_KEY=your_mistral_key
+# AI
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-20b
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_EMBED_MODEL=gemini-embedding-001
 
 PINECONE_API_KEY=your_pinecone_key
 PINECONE_INDEX=raven
@@ -252,6 +255,11 @@ EMAIL_FROM_TEAM_NAME=Raven AI Team
 FRONTEND_URL=http://localhost:5173
 ```
 
+Embeddings use 1024 dimensions to remain compatible with existing Pinecone
+indexes. Existing Mistral vectors should be re-embedded with Gemini after
+deploying this provider change. Reprocess each saved item with the authenticated
+`POST /api/saves/:id/reprocess` endpoint to replace its old embedding.
+
 In another terminal, start the email worker (and, if needed, the save-processing
 worker):
 
@@ -263,8 +271,8 @@ npm run save-worker
 ### Docker
 
 Copy `Backend/.env.sample` to `Backend/.env`, then set distinct strong JWT
-and OTP secrets along with your email, Google OAuth, Cloudinary, Mistral and
-Pinecone credentials. Compose builds and serves the frontend at
+and OTP secrets along with your email, Google OAuth, Cloudinary, Groq, Gemini
+and Pinecone credentials. Compose builds and serves the frontend at
 `http://localhost:5173` (using host port 5175 to avoid conflicting with the
 local Vite server on port 5174), and starts the API, Redis-backed BullMQ `save-worker`,
 and RabbitMQ email worker. The frontend image defaults to the API at
@@ -327,7 +335,11 @@ REDIS_URL=...
 CLOUDINARY_CLOUD_NAME=...
 CLOUDINARY_API_KEY=...
 CLOUDINARY_API_SECRET=...
-MISTRAL_API_KEY=...
+GROQ_API_KEY=...
+GROQ_MODEL=openai/gpt-oss-20b
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_EMBED_MODEL=gemini-embedding-001
 PINECONE_API_KEY=...
 PINECONE_INDEX=raven-embeddings
 EMAIL_USER=...

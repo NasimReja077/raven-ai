@@ -147,7 +147,7 @@ export const startWorker = () => {
 
      _worker = new Worker(QUEUE_NAME, jobRouter, {
           connection: { url: config.REDIS_URL },
-          concurrency: 3,  // 3 parallel jobs — safe for Mistral rate limits
+          concurrency: 3,  // 3 parallel jobs — safe for AI provider rate limits
           limiter: { max: 10, duration: 60_000 }, // max 10 jobs/min per worker
      });
 

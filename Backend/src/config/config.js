@@ -38,6 +38,14 @@ if (!process.env.REDIS_URL){
     throw new Error("REDIS_URL is not defined in environment variables")
 }
 
+if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+     console.warn("GROQ_API_KEY and GEMINI_API_KEY are not set; AI text generation is unavailable")
+}
+
+if (!process.env.GEMINI_API_KEY) {
+     console.warn("GEMINI_API_KEY is not set; AI embeddings are unavailable")
+}
+
 export const config = {
      MONGODB_URI: process.env.MONGODB_URI,
      JWT_SECRET: process.env.JWT_SECRET,
@@ -48,4 +56,9 @@ export const config = {
      CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
      CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
      CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+     GROQ_API_KEY: process.env.GROQ_API_KEY,
+     GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+     GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+     GEMINI_EMBED_MODEL: process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001",
 }
