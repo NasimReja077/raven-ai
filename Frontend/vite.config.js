@@ -19,6 +19,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,   // fail if 5173 is taken instead of picking another port
     proxy: {
       "/api": {
         target: "http://localhost:5000",

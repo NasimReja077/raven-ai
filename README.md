@@ -172,9 +172,12 @@ PORT=5000
 MONGODB_URI=your_mongodb_uri
 JWT_SECRET=your_jwt_secret
 JWT_REFRESH_SECRET=your_jwt_refresh_secret
-JWT_EXPIRE=7d
-JWT_REFRESH_EXPIRE=30d
-JWT_COOKIE_EXPIRE=30
+OTP_SECRET=your_otp_hmac_secret
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_SECONDS=604800
+OTP_EXPIRY_SECONDS=300
+OTP_RESEND_COOLDOWN_SECONDS=60
+OTP_MAX_ATTEMPTS=5
 
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
@@ -185,6 +188,10 @@ EMAIL_PASS=your_email_app_password
 EMAIL_FROM_TEAM_NAME=RavenAi Team
 
 REDIS_URL=your_redis_url
+RABBITMQ_URL=your_rabbitmq_url
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
 
 MISTRAL_API_KEY=your_mistral_key
 
@@ -199,6 +206,33 @@ Start the backend:
 ```bash
 npm run dev
 ```
+
+In another terminal, start the email worker (and, if needed, the save-processing
+worker):
+
+```bash
+npm run worker
+npm run save-worker
+```
+
+### Docker
+
+Copy `Backend/.env.sample` to `Backend/.env`, then set distinct strong JWT
+and OTP secrets along with your email, Google OAuth, Cloudinary, Mistral and
+Pinecone credentials. Compose builds and serves the frontend at
+`http://localhost:5173` (using host port 5175 to avoid conflicting with the
+local Vite server on port 5174), and starts the API, Redis-backed BullMQ `save-worker`,
+and RabbitMQ email worker. The frontend image defaults to the API at
+`http://localhost:5001/api`; override `VITE_API_URL` when building for another
+host. Start the stack with:
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://localhost:5001`. Set the Google OAuth callback
+URL in Google Cloud to `http://localhost:5001/api/auth/google/callback` for
+local Docker, or to the public API URL used by your deployment.
 
 ### Frontend Setup
 
@@ -219,7 +253,8 @@ Start the frontend:
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173`
+Frontend runs at `http://localhost:5173` when started with Vite. Port `5173` is
+not used by this setup.
 
 ---
 

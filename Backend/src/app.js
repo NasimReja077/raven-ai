@@ -3,9 +3,6 @@ import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-import path from "path";
-import { fileURLToPath } from "url";
-
 import { apiLimiter } from "./middlewares/rateLimitMiddleware.js";
 import errorHandler from "./middlewares/errorMiddleware.js";
 
@@ -13,9 +10,6 @@ import "./models/User.model.js";
 import "./models/SaveItem.models.js";
 import "./models/Tag.models.js";
 import "./models/Collection.models.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 import authRoutes from "./routes/auth.routes.js";
 import userRouter from "./routes/user.routes.js";
@@ -27,11 +21,13 @@ import graphRouter from "./routes/graph.routes.js";
 
 const app = express();
 
+app.use(morgan("dev"));
 app.use(helmet());
 
 app.use(
   cors({
     origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
+     methods: [ "GET", "POST", "PUT", "DELETE" ],
     credentials: true,
   }),
 );
