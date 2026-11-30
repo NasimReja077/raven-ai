@@ -43,7 +43,7 @@ const processQueue = (err, token) => {
   _queue = [];
 };
 
-const AUTH_PATHS = ["/auth/login", "/auth/signup", "/auth/refresh-token", "/auth/verify-otp", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password"];
+const AUTH_PATHS = ["/auth/login", "/auth/signup", "/auth/refresh-token", "/auth/verify-otp", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/auth/google"];
 const isAuthPath = (url = "") => AUTH_PATHS.some((p) => url.includes(p));
 const isOnAuthPage = () => ["/login", "/signup", "/verify-otp", "/forgot-password", "/reset-password"].some((p) => window.location.pathname.startsWith(p));
 
@@ -85,7 +85,10 @@ axiosInstance.interceptors.response.use(
         {},
         { withCredentials: true }
       );
-      const newToken = data.accessToken;
+      const newToken = data?.data?.accessToken;
+      if (!newToken) {
+        throw new Error("Refresh response did not include an access token");
+      }
       window.__accessToken = newToken;
       processQueue(null, newToken);
       orig.headers.Authorization = `Bearer ${newToken}`;

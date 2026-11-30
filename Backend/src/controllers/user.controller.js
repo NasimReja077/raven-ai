@@ -79,13 +79,14 @@ export const uploadAvatar = async (req, res, next) => {
 export const updatePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    const user = await User.findById(req.user._id).select("+password");
+    const user = await User.findById(req.user._id).select("+password +tokenVersion");
     if (!user) throw new ApiError(404, "User not found");
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) throw new ApiError(400, "Current password is incorrect");
     user.password = newPassword;
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
     await user.save();
-    res.status(200).json(new ApiResponse(200, null, "Password updated successfully"));
+    res.status(200).json(new ApiResponse(200, null, "Password updated successfully. Please log in again."));
   } catch (error) {
     next(error);
   }

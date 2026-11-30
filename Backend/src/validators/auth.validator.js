@@ -31,6 +31,11 @@ export const signupValidator = [
     .withMessage("Username can only contain letters, numbers, underscores, dots and hyphens"),
   emailField(),
   passwordRules("password"),
+  body("confirmPassword")
+    .isString()
+    .withMessage("Confirm password is required")
+    .custom((value, { req }) => value === req.body.password)
+    .withMessage("Passwords do not match"),
 ];
 
 export const loginValidator = [emailField(), body("password").isString().notEmpty()];
@@ -46,6 +51,11 @@ export const forgotPasswordValidator = [emailField()];
 export const resetPasswordValidator = [
   param("token").isString().isLength({ min: 30, max: 100 }).withMessage("Invalid reset token"),
   passwordRules("password"),
+  body("confirmPassword")
+    .optional()
+    .isString()
+    .custom((value, { req }) => value === req.body.password)
+    .withMessage("Passwords do not match"),
 ];
 
 export const googleTokenValidator = [

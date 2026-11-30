@@ -61,6 +61,9 @@ const ForgotPasswordPage = Lazy(
 const ResetPasswordPage = Lazy(
      () => import("../features/auth/pages/ResetPasswordPage"),
 );
+const OAuthCallbackPage = Lazy(
+     () => import("../features/auth/pages/OAuthCallbackPage"),
+);
 
 export const router = createBrowserRouter([
      {
@@ -80,6 +83,10 @@ export const router = createBrowserRouter([
                { path: "settings", element: <SettingsPage /> },
                { path: "profile", element: <ProfilePage /> },
           ],
+     },
+     {
+          path: "oauth/callback",
+          element: <OAuthCallbackPage />,
      },
      {
           element: <AuthLayout />,

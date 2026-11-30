@@ -1,7 +1,6 @@
 // src/middlewares/auth.middleware.js
-import jwt from 'jsonwebtoken';
 import { User } from '../models/User.model.js';
-import { connection as redis } from '../config/redis.config.js';
+import { isAccessTokenRevoked, verifyAccessToken } from '../services/token.service.js';
 import ApiError from '../utils/ApiError.js';
 
 const protect = async (req, res, next) => {
@@ -25,25 +24,26 @@ const protect = async (req, res, next) => {
       return next(new ApiError(401, 'Unauthorized - Please log in to access this resource'));
     }
 
-    // 2. Check if token is blacklisted
-    const isBlacklisted = await redis.get(`blacklist:${token}`);
-    if (isBlacklisted) {
+    // Verify token signature, type and revocation status.
+    const decoded = verifyAccessToken(token);
+    if (await isAccessTokenRevoked(decoded.jti)) {
       return next(new ApiError(401, 'Token is no longer valid. Please log in again.'));
     }
 
-    // 3. Verify the token (using JWT_SECRET)
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
     // 4. Get user
-    const user = await User.findById(decoded.id).select('-password -otp -otpExpire -passwordResetToken -passwordResetTokenExpire');
+    const user = await User.findById(decoded.id).select('+tokenVersion');
 
     if (!user) {
       return next(new ApiError(401, 'The user belonging to this token no longer exists'));
+    }
+    if (Number(user.tokenVersion || 0) !== Number(decoded.tokenVersion || 0)) {
+      return next(new ApiError(401, 'Your session is no longer valid. Please log in again.'));
     }
 
     // 5. Attach to request
     req.user = user;
     req.token = token;
+    req.auth = decoded;
 
     next();
   } catch (error) {
@@ -54,7 +54,7 @@ const protect = async (req, res, next) => {
       return next(new ApiError(401, 'Invalid authentication token. Please log in again'));
     }
 
-    return next(new ApiError(401, 'Authentication failed. Please log in again'));
+    return next(error);
   }
 };
 

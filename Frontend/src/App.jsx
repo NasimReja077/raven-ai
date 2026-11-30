@@ -16,14 +16,12 @@ import SplashScreen from "./components/common/SplashScreen";
 // ── Extension token bridge
 function bridgeTokenToExtension(token) {
   if (!token) return;
-  try {
-    window.postMessage({
-      type:   "RAVEN_TOKEN",
-      token,
-      apiUrl: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
-      appUrl: window.location.origin,
-    }, window.location.origin);
-  } catch {}
+  window.postMessage({
+    type:   "RAVEN_TOKEN",
+    token,
+    apiUrl: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+    appUrl: window.location.origin,
+  }, window.location.origin);
 }
 
 // Bootstrap — refresh token on startup
@@ -36,9 +34,10 @@ function Bootstrap({ children }) {
     const init = async () => {
       try {
         const { data } = await authApi.refreshToken();
-        if (data?.accessToken) {
-          dispatch(setToken(data.accessToken));
-          bridgeTokenToExtension(data.accessToken);
+        const accessToken = data?.data?.accessToken;
+        if (accessToken) {
+          dispatch(setToken(accessToken));
+          bridgeTokenToExtension(accessToken);
         }
       } catch {
         // No refresh cookie → not logged in

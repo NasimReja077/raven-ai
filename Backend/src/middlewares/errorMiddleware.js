@@ -14,7 +14,7 @@ const errorHandler = (err, req, res, next) => {
 
   // Mongoose duplicate key
   if (err.code === 11000) {
-    const field = Object.keys(err.keyPattern)[0];
+    const field = Object.keys(err.keyPattern || err.keyValue || {})[0] || "value";
     error = new ApiError(400, `${field} already exists`);
   }
 
@@ -32,6 +32,10 @@ const errorHandler = (err, req, res, next) => {
   if (err.name === 'TokenExpiredError') {
     error = new ApiError(401, 'Token expired');
   }
+
+  // Malformed JSON body / body too large
+  if (err.type === "entity.parse.failed") error = new ApiError(400, "Malformed JSON body");
+  if (err.type === "entity.too.large") error = new ApiError(413, "Request body too large");
 
   res.status(error.statusCode || 500).json({
     success: false,

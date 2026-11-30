@@ -1,19 +1,44 @@
-import rateLimit from 'express-rate-limit';
+import { connection as redis } from "../config/redis.config.js";
+import ApiError from "../utils/ApiError.js";
 
-// Auth rate limiter (stricter)
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20, // limit 20 req
-  message: 'Too many authentication attempts, please try again later',
-  skipSuccessfulRequests: true,
+const incrementScript =
+  "local count = redis.call('INCR', KEYS[1]); " +
+  "if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; " +
+  "return {count, redis.call('TTL', KEYS[1])}";
+
+const createLimiter = ({ name, windowSeconds, limit }) => async (req, res, next) => {
+  try {
+    const identity = req.ip || req.socket.remoteAddress || "unknown";
+    const key = `rate-limit:${name}:${identity}`;
+    const [count, ttl] = await redis.eval(incrementScript, 1, key, String(windowSeconds));
+    res.setHeader("RateLimit-Limit", String(limit));
+    res.setHeader("RateLimit-Remaining", String(Math.max(0, limit - Number(count))));
+    res.setHeader("RateLimit-Reset", String(Math.max(0, Number(ttl))));
+    if (Number(count) > limit) {
+      res.setHeader("Retry-After", String(Math.max(1, Number(ttl))));
+      return next(new ApiError(429, "Too many requests. Please try again later."));
+    }
+    return next();
+  } catch (error) {
+    console.error(`Rate limiter "${name}" failed:`, error.message);
+    return next(new ApiError(503, "Request protection is temporarily unavailable."));
+  }
+};
+
+const minute = 60;
+
+export const apiLimiter = createLimiter({
+  name: "api",
+  windowSeconds: 15 * minute,
+  limit: Number(process.env.RATE_LIMIT_MAX) || 100,
 });
-
-
-// General API rate limiter
-export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit 100 req 
-  message: 'Too many requests from this IP, please try again later',
-  standardHeaders: true,
-  legacyHeaders: false,
+export const authLimiter = createLimiter({
+  name: "auth",
+  windowSeconds: 15 * minute,
+  limit: Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
 });
+export const otpVerifyLimiter = createLimiter({ name: "otp-verify", windowSeconds: 10 * minute, limit: 10 });
+export const resendOtpLimiter = createLimiter({ name: "otp-resend", windowSeconds: 60 * minute, limit: 5 });
+export const forgotPasswordLimiter = createLimiter({ name: "forgot-password", windowSeconds: 60 * minute, limit: 5 });
+export const refreshLimiter = createLimiter({ name: "refresh", windowSeconds: 15 * minute, limit: 60 });
+export const googleLimiter = createLimiter({ name: "google-oauth", windowSeconds: 15 * minute, limit: 30 });

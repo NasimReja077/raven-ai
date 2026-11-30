@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input }  from "@/components/ui/input";
 import { Label }  from "@/components/ui/label";
 import { useSignup } from "../hooks/useAuth";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 
 const schema = z.object({
   username: z.string().min(3).max(50),
@@ -45,6 +46,7 @@ export default function SignupPage() {
           {isPending ? "Creating account…" : "Create account"}
         </Button>
       </form>
+      <GoogleAuthButton />
       <p className="text-[10px] text-white/25 text-center mt-4">By signing up, you agree to our Terms & Privacy Policy.</p>
     </div>
   );

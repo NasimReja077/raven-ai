@@ -54,6 +54,15 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
     passwordChangedAt: {
       type: Date,
     },
@@ -106,11 +115,10 @@ const userSchema = new mongoose.Schema(
 //   }
 // });
 
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password") || !this.password) return next();
+userSchema.pre("save", async function () {
+  if (!this.isModified("password") || !this.password) return;
   this.password = await bcrypt.hash(this.password, 12);
-  this.passwordChangedAt = Date.now() - 1000; // Subtract 1 second to ensure the token is created after the password has been changed
-  next();
+  this.passwordChangedAt = new Date();
 });
 
 

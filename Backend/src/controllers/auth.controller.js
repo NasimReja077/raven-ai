@@ -1,421 +1,286 @@
-// src/controllers/auth.controller.js
-import jwt from "jsonwebtoken";
 import { User } from "../models/User.model.js";
 import { connection as redis } from "../config/redis.config.js";
+import { authConfig } from "../config/auth.config.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
-import { sendTokenResponse, generateAccessToken, refreshAccessToken, generateTokens} from "../utils/jwt.js";
-import { generateOTP, generateOTPExpire, generateResetToken, generateResetTokenExpire } from "../utils/generateOTP.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  createOTP,
+  verifyOTP as verifyOtpCode,
+  reserveOTPResend,
+} from "../utils/generateOTP.js";
+import {
+  isAccessTokenRevoked,
+  isRefreshSessionActive,
+  issueSession,
+  revokeAccessToken,
+  revokeSession,
+  rotateSession,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "../services/token.service.js";
+import {
+  createResetToken,
+  consumeResetToken,
+  reservePasswordReset,
+} from "../services/resetToken.service.js";
+import {
+  findOrCreateGoogleUser,
+  googleProfileFromCode,
+  createGoogleAuthorization,
+  verifyGoogleIdToken,
+} from "../services/google.service.js";
+import {
+  sendOTPEmail,
+  sendPasswordResetConfirmation,
+  sendPasswordResetEmail,
+  sendWelcomeEmail,
+} from "../services/email.service.js";
 
-import { sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendPasswordResetConfirmation } from "../services/email.service.js";
+const STATE_COOKIE = "googleOAuthState";
+const STATE_TTL_SECONDS = 10 * 60;
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  path: "/",
+});
 
-// Signup controller
+const setAuthCookies = (res, { accessToken, refreshToken }) => {
+  const options = cookieOptions();
+  res.cookie("accessToken", accessToken, {
+    ...options,
+    maxAge: authConfig.accessTokenTtlSeconds * 1000,
+  });
+  res.cookie("refreshToken", refreshToken, {
+    ...options,
+    maxAge: authConfig.refreshTokenTtlSeconds * 1000,
+  });
+};
 
-// @route   POST /api/auth/signup
-// @access  Public
+const clearAuthCookies = (res) => {
+  const options = cookieOptions();
+  res.clearCookie("accessToken", options);
+  res.clearCookie("refreshToken", options);
+};
 
-export const signup = async (req, res, next) => {
-  try {
-    const { username, email, password } = req.body;
+const publicUser = (user) => ({
+  id: user._id,
+  username: user.username,
+  email: user.email,
+  avatar: user.avatar,
+  isEmailVerified: Boolean(user.isEmailVerified || user.isVerified),
+});
 
-    // Check if user exists
-    const existingUser = await User.findOne({
-      $or: [{ email }, { username }],
-    });
+const sendAuthResponse = async (res, user, statusCode, message) => {
+  const tokens = await issueSession(user);
+  setAuthCookies(res, tokens);
+  return res.status(statusCode).json(
+    new ApiResponse(statusCode, { user: publicUser(user), accessToken: tokens.accessToken }, message),
+  );
+};
 
-    if (existingUser) {
-      const message =
-        existingUser.email === email
-          ? "Email already exists"
-          : "Username already exists";
-      return next(new ApiError(409, message));
-    }
+const bestEffortEmail = (promise, label) => {
+  promise.catch((error) => console.error(`${label} failed:`, error.message));
+};
 
-    // Generate OTP
-    const otp = generateOTP();
-    const otpExpire = generateOTPExpire(); // 1 hour 
+const sendGenericResetResponse = (res) =>
+  res
+    .status(200)
+    .json(new ApiResponse(200, null, "If an account exists for this email, a password reset link has been sent."));
 
-    // Create user
-    const user = await User.create({
-      username,
-      email,
-      password,
-      otp,
-      otpExpire,
-      isVerified: false,
-    });
+export const signup = asyncHandler(async (req, res) => {
+  const username = req.body.username.trim();
+  const email = req.body.email.trim().toLowerCase();
+  const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+  if (existingUser) {
+    throw new ApiError(409, existingUser.email === email ? "Email already exists" : "Username already exists");
+  }
 
-    // Send OTP email
-    await sendOTPEmail(user.email, user.username, otp);
+  const user = await User.create({
+    username,
+    email,
+    password: req.body.password,
+    authProvider: "local",
+    isEmailVerified: false,
+    isVerified: false,
+  });
+  const otp = await createOTP(email);
+  await sendOTPEmail(email, user.username, otp.code, Math.ceil(otp.expiresIn / 60));
 
-    // Send token response
-    sendTokenResponse(
-      user,
+  return res.status(201).json(
+    new ApiResponse(
       201,
-      res,
-      "Registration successful! Please verify your email with OTP"
-    );
-  } catch (error) {
-    next(error);
+      { email: user.email, requiresVerification: true, expiresIn: otp.expiresIn },
+      "Registration successful. Verify your email with the code we sent.",
+    ),
+  );
+});
+
+export const verifyOTP = asyncHandler(async (req, res) => {
+  const email = req.body.email.trim().toLowerCase();
+  const user = await User.findOne({ email }).select("+tokenVersion");
+  if (!user) throw new ApiError(400, "Invalid email or verification code");
+  if (user.isEmailVerified || user.isVerified) throw new ApiError(400, "Email is already verified");
+
+  const result = await verifyOtpCode(email, req.body.otp, "verify");
+  if (!result.valid) throw new ApiError(400, result.reason);
+
+  user.isEmailVerified = true;
+  user.isVerified = true;
+  user.lastLoginAt = new Date();
+  await user.save();
+  bestEffortEmail(sendWelcomeEmail(user.email, user.username), "Welcome email");
+  return sendAuthResponse(res, user, 200, "Email verified successfully");
+});
+
+export const resendOTP = asyncHandler(async (req, res) => {
+  const email = req.body.email.trim().toLowerCase();
+  const allowed = await reserveOTPResend(email);
+  if (!allowed) {
+    throw new ApiError(429, `Please wait ${authConfig.otpResendCooldownSeconds} seconds before requesting another code.`);
   }
-};
 
-// Verify OTP controller
+  const user = await User.findOne({ email });
+  if (user && !user.isEmailVerified && !user.isVerified) {
+    const otp = await createOTP(email);
+    await sendOTPEmail(email, user.username, otp.code, Math.ceil(otp.expiresIn / 60));
+  }
 
-// @route   POST /api/auth/verify-otp
-// @access  Public
-export const verifyOTP = async (req, res, next) => {
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { expiresIn: authConfig.otpTtlSeconds, resendAfter: authConfig.otpResendCooldownSeconds },
+      "If this account is awaiting verification, a new code has been sent.",
+    ),
+  );
+});
+
+export const login = asyncHandler(async (req, res) => {
+  const email = req.body.email.trim().toLowerCase();
+  const user = await User.findOne({ email }).select("+password +tokenVersion");
+  if (!user || !(await user.comparePassword(req.body.password))) {
+    throw new ApiError(401, "Invalid email or password");
+  }
+  if (!user.isEmailVerified && !user.isVerified) {
+    throw new ApiError(403, "Please verify your email before logging in");
+  }
+  user.lastLoginAt = new Date();
+  await user.save();
+  return sendAuthResponse(res, user, 200, "Login successful");
+});
+
+export const refreshToken = asyncHandler(async (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (!token) throw new ApiError(401, "Refresh token not found. Please log in again.");
+
+  const decoded = verifyRefreshToken(token);
+  if (!(await isRefreshSessionActive(decoded))) throw new ApiError(401, "Refresh token is no longer valid.");
+
+  const user = await User.findById(decoded.id).select("+tokenVersion");
+  if (!user || Number(user.tokenVersion || 0) !== Number(decoded.tokenVersion || 0)) {
+    throw new ApiError(401, "Please log in again.");
+  }
+  if (!user.isEmailVerified && !user.isVerified) throw new ApiError(403, "Please verify your email first.");
+
+  const tokens = await rotateSession(user, decoded);
+  if (!tokens) throw new ApiError(401, "Refresh token has already been used.");
+  setAuthCookies(res, tokens);
+  return res.status(200).json(
+    new ApiResponse(200, { accessToken: tokens.accessToken }, "Access token refreshed successfully"),
+  );
+});
+
+export const logout = asyncHandler(async (req, res) => {
+  await revokeAccessToken(req.auth);
+  await revokeSession(req.cookies?.refreshToken);
+  clearAuthCookies(res);
+  return res.status(200).json(new ApiResponse(200, null, "Logout successful"));
+});
+
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const email = req.body.email.trim().toLowerCase();
+  const user = await User.findOne({ email });
+  if (!user) return sendGenericResetResponse(res);
+
+  const allowed = await reservePasswordReset(email);
+  if (!allowed) return sendGenericResetResponse(res);
+
+  const token = await createResetToken(user._id);
+  const resetUrl = `${authConfig.frontendUrl}/reset-password/${encodeURIComponent(token)}`;
+  await sendPasswordResetEmail(email, resetUrl, user.username);
+  return sendGenericResetResponse(res);
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const userId = await consumeResetToken(req.params.token);
+  if (!userId) throw new ApiError(400, "Invalid or expired reset link");
+
+  const user = await User.findById(userId).select("+tokenVersion");
+  if (!user) throw new ApiError(400, "Invalid or expired reset link");
+
+  user.password = req.body.password;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  user.isEmailVerified = true;
+  user.isVerified = true;
+  await user.save();
+  bestEffortEmail(sendPasswordResetConfirmation(user.email, user.username), "Password reset confirmation");
+
+  return res.status(200).json(new ApiResponse(200, null, "Password reset successful. Please log in."));
+});
+
+export const getMe = asyncHandler(async (req, res) =>
+  res.status(200).json(new ApiResponse(200, { user: publicUser(req.user) }, "User profile fetched successfully")),
+);
+
+export const googleRedirect = asyncHandler(async (req, res) => {
+  const { state, verifier, url } = createGoogleAuthorization();
+  await redis.set(`auth:google-state:${state}`, verifier, "EX", STATE_TTL_SECONDS);
+  res.cookie(STATE_COOKIE, state, {
+    ...cookieOptions(),
+    sameSite: "lax",
+    maxAge: STATE_TTL_SECONDS * 1000,
+  });
+  return res.redirect(url);
+});
+
+export const googleCallback = asyncHandler(async (req, res) => {
+  const frontend = authConfig.frontendUrl;
+  const stateCookie = req.cookies?.[STATE_COOKIE];
+  res.clearCookie(STATE_COOKIE, { ...cookieOptions(), sameSite: "lax" });
+
+  if (req.query.error) return res.redirect(`${frontend}/login?error=google_denied`);
+  if (
+    typeof req.query.code !== "string" ||
+    typeof req.query.state !== "string" ||
+    !stateCookie ||
+    req.query.state !== stateCookie
+  ) {
+    return res.redirect(`${frontend}/login?error=google_state_mismatch`);
+  }
+
+  const verifier = await redis.getdel(`auth:google-state:${req.query.state}`);
+  if (!verifier) return res.redirect(`${frontend}/login?error=google_state_expired`);
+
   try {
-    const { email, otp } = req.body;
-
-    // 1. Check if both fields are provided
-    if (!email || !otp) {
-      return next(new ApiError(400, 'Please provide email and OTP'));
-    }
-    
-    // 2. Find user and explicitly select hidden fields
-    const user = await User.findOne({ email }).select('+otp +otpExpire');
-
-    if (!user) {
-      return next(new ApiError(404, 'User not found'));
-    }
-
-    // 3. Check if already verified
-    if (user.isVerified) {
-      return next(new ApiError(400, 'The Email account is already verified'));
-    }
-
-    // Check OTP expiration
-    // const otpExpire = generateOTPExpire(); // 1 hour
-
-    if ( !user.otpExpire || user.otpExpire < Date.now()) { // 
-      return next(new ApiError(400, 'OTP has expired. Please request a new one'));
-    }
-
-    // Check OTP validity
-    if (user.otp !== otp) {
-      return next(new ApiError(400, 'Invalid OTP'));
-    }
-
-    // Update user
-    user.isVerified = true;
-    user.otp = undefined;
-    user.otpExpire = undefined;
-    await user.save();
-
-    // Send welcome email
-    try {
-     await sendWelcomeEmail(email, user.username); 
-    } catch (emailErr) {
-      console.error("Welcome email failed to send:", emailErr.message);
-    }
-
-    // 8. Final Response -// Ensure Send token response
-    sendTokenResponse(user, 200, res, 'Email verified successfully');
+    const profile = await googleProfileFromCode(req.query.code, verifier);
+    const { user, isNew } = await findOrCreateGoogleUser(profile);
+    await User.updateOne({ _id: user._id }, { lastLoginAt: new Date() });
+    const tokens = await issueSession(user);
+    setAuthCookies(res, tokens);
+    if (isNew) bestEffortEmail(sendWelcomeEmail(user.email, user.username), "Welcome email");
+    return res.redirect(`${frontend}/oauth/callback`);
   } catch (error) {
-    next(error);
+    console.error("Google OAuth callback failed:", error.message);
+    return res.redirect(`${frontend}/login?error=google_failed`);
   }
-};
+});
 
-// Resend OTP
-// @route   POST /api/auth/resend-otp
-// @access  Public
-export const resendOTP = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return next(new ApiError(404, 'User not found'));
-    }
-
-    if (user.isVerified) {
-      return next(new ApiError(400, 'Email already verified'));
-    }
-
-    // // Throttle — max 1 OTP per 60 seconds
-    // if (user.lastVerificationSentAt) {
-    //   const secondsSinceLast = (Date.now() - user.lastVerificationSentAt.getTime()) / 1000;
-    //   if (secondsSinceLast < 60) {
-    //     return next(
-    //       new ApiError(429, `Please wait ${Math.ceil(60 - secondsSinceLast)}s before requesting a new OTP`)
-    //     );
-    //   }
-    // }
-
-    // Generate new OTP
-
-    const otp = generateOTP();
-    const otpExpire = generateOTPExpire(); // 10 min
-
-    user.otp = otp;
-    user.otpExpire = otpExpire;
-    user.lastVerificationSentAt = new Date();
-    await user.save();
-
-    // Send OTP email
-    await sendOTPEmail(email, user.username, otp);
-
-    res.status(200).json(new ApiResponse(200, null, 'OTP sent successfully'));
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Login user
-// @route   POST /api/auth/login
-// @access  Public
-export const login = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return next(new ApiError(400, "Please provide email and password"));
-    }
-
-    // Check if user exists
-    const user = await User.findOne({ email }).select('+password');
-
-    // 3. Check if user exists BEFORE checking properties like isVerified
-    if (!user) {
-      return next(new ApiError(401, 'Invalid email or password'));
-    }
-
-    // Check if email is verified
-    if (!user.isVerified) {
-      return next(new ApiError(401, 'Please verify your email first'));
-    }
-
-    // Check password
-    const isPasswordMatch = await user.comparePassword(password);
-
-    if (!isPasswordMatch) {
-      return next(new ApiError(401, 'Invalid email or password'));
-    }
-
-    sendTokenResponse(user, 200, res, 'Login Successful');
-  } catch (error) {
-    next(error);
-  }
-};
-
-
-// Refresh Access Token
-
-// @route   POST /api/auth/refresh-token
-// @access  Public  (requires refreshToken HttpOnly cookie)
-export const refreshToken = async (req, res, next) => {
-  try {
-    const incomingRefreshToken = req.cookies.refreshToken;
- 
-    if (!incomingRefreshToken) {
-      return next(new ApiError(401, "Refresh token not found. Please log in again."));
-    }
- 
-    // Validate refresh token and get decoded payload // This also checks signature and expiry
-    const { decoded } = refreshAccessToken(incomingRefreshToken);
- 
-    // Reject blacklisted tokens (user already logged out)
-    const isBlacklisted = await redis.get(`blacklist:${incomingRefreshToken}`);
-
-    if (isBlacklisted) {
-      return next(new ApiError(401, "Token is no longer valid. Please log in again."));
-    }
- 
-    const user = await User.findById(decoded.id); // decoded contains user ID and other info we put in the token payload
- 
-    if (!user) {
-      return next(new ApiError(401, "User no longer exists. Please log in."));
-    }
- 
-    if (!user.isVerified) {
-      return next(new ApiError(401, "Please verify your email first."));
-    }
- 
-    // Issue a fresh short-lived access token only
-    // Generate new access token
-    const newAccessToken = generateAccessToken(user);
- 
-    res.status(200).json(
-      new ApiResponse(200, { accessToken: newAccessToken }, "Access token refreshed successfully")
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Logout user
-
-// @route   POST /api/auth/logout
-// @access  Private
-export const logout = async (req, res, next) => {
-  try {
-    const accessToken = req.token; // attached by protect middleware
-    const refreshToken = req.cookies.refreshToken;
- 
-    // Blacklist access token for its remaining TTL
-    if (accessToken) {
-      try {
-        const decoded = jwt.decode(accessToken);
-      if (decoded?.exp) {
-        const ttl = decoded.exp - Math.floor(Date.now() / 1000);
-        if (ttl > 0) {
-          await redis.set(`blacklist:${accessToken}`, "true", "EX", ttl);
-        }
-      }
-      } catch (err) {
-        console.error("Error blacklisting access token:", err.message);
-      }
-    }
- 
-    // Blacklist refresh token too so /refresh-token is also invalidated
-    if (refreshToken) {
-      try {
-        const decoded = jwt.decode(refreshToken);
-      if (decoded?.exp) {
-        // Store in Redis with TTL = remaining time until expiry
-        const ttl = decoded.exp - Math.floor(Date.now() / 1000); // 
-        if (ttl > 0) {
-          await redis.set(`blacklist:${refreshToken}`, "true", "EX", ttl);
-        }
-      }
-      } catch (error) {
-        console.error("Error blacklisting refresh token:", err.message);
-      }
-    }
- 
-    const clearOptions = {
-      expires: new Date(0),
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    };
- 
-    res
-      .status(200)
-      .cookie("refreshToken", "", clearOptions)
-      .json(new ApiResponse(200, null, "Logout successful"));
-  } catch (error) {
-    next(error);
-  }
-};
-
-
-// Forgot password
-
-// @route   POST /api/auth/forgot-password
-// @access  Public
-export const forgotPassword = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-
-    if(!email){
-      return next(new ApiError(400, 'Email is required'));
-    }
-
-    const user = await User.findOne({ email });
-
-    // if (!user) {
-    //   return next(new ApiError(404, 'No user found with this email'));
-    // }
-
-    // Generic response — don't leak whether the email is registered
-    if (!user) {
-      return res
-        .status(200)
-        .json(new ApiResponse(200, null, "If this email exists, a reset link has been sent"));
-    }
-
-    // Generate reset token
-    const resetToken = generateResetToken();
-    const resetTokenExpire = generateResetTokenExpire(); // 1 hour
-
-    user.passwordResetToken = resetToken;
-    user.passwordResetTokenExpire = resetTokenExpire;
-    await user.save();
-
-    // Create reset URL
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
-
-    // Send email
-    await sendPasswordResetEmail(email, resetUrl, user.username);
-
-    res
-      .status(200)
-      .json(new ApiResponse(200, null, 'Password reset link sent to email'));
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Reset password
-
-// @route   POST /api/auth/reset-password/:token
-// @access  Public
-export const resetPassword = async (req, res, next) => {
-  try {
-    const { token } = req.params;
-    const { password } = req.body;
-
-    // 1. Basic validation
-    if (!token) {
-      return next(new ApiError(400, 'Reset token is required'));
-    }
-
-    if (!password) {
-      return next(new ApiError(400, 'Please provide a new password'));
-    }
-
-    const user = await User.findOne({
-      passwordResetToken: token,
-      passwordResetTokenExpire: { $gt: Date.now() },
-    });
-
-    if (!user) {
-      return next(new ApiError(400, 'Invalid or expired reset token'));
-    }
-
-    // Update password
-    user.password = password;
-    user.passwordResetToken = undefined; // Clear the reset token // undefined is important to trigger mongoose "unset" behavior
-    user.passwordResetTokenExpire = undefined; 
-    // await user.save();
-    await user.save({ validateBeforeSave: false });   // Skip validation if needed
-
-    // Send confirmation email
-    // await sendPasswordResetConfirmation(user.email, user.username);
-    // 4. Send success email (non-blocking)
-    try {
-      await sendPasswordResetConfirmation(user.email, user.username);
-    } catch (emailErr) {
-      console.error("Reset confirmation email failed:", emailErr.message);
-    }
-
-    res
-      .status(200)
-      .json(new ApiResponse(200, null, 'Password reset successful'));
-  } catch (error) {
-    next(error);
-  }
-};
-
-// current user
-
-// @route   GET /api/auth/me
-// @access  Private
-export const getMe = async (req, res, next) => {
-  try {
-    
-    const user = req.user;
-    
-    if (!user) {
-      return next(new ApiError(404, 'User not found'));
-    }
-    res.status(200).json(
-      new ApiResponse(200, { user }, 'User profile fetched successfully')
-    );
-  } catch (error) {
-    next(error);
-  }
-};
+export const googleTokenLogin = asyncHandler(async (req, res) => {
+  const profile = await verifyGoogleIdToken(req.body.idToken);
+  const { user, isNew } = await findOrCreateGoogleUser(profile);
+  user.lastLoginAt = new Date();
+  await user.save();
+  if (isNew) bestEffortEmail(sendWelcomeEmail(user.email, user.username), "Welcome email");
+  return sendAuthResponse(res, user, 200, "Google login successful");
+});

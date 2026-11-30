@@ -6,11 +6,14 @@ const otpKey = (email, purpose) => `auth:otp:${purpose}:${email.toLowerCase()}`;
 const attemptsKey = (email, purpose) => `auth:otp-attempts:${purpose}:${email.toLowerCase()}`;
 const cooldownKey = (email, purpose) => `auth:otp-resend:${purpose}:${email.toLowerCase()}`;
 
-const hmac = (email, purpose, otp) =>
-  crypto
-    .createHmac("sha256", process.env.OTP_SECRET || process.env.JWT_SECRET || "local-development-only")
+const hmac = (email, purpose, otp) => {
+  const secret = process.env.OTP_SECRET || process.env.JWT_SECRET;
+  if (!secret) throw new Error("OTP_SECRET or JWT_SECRET must be configured");
+  return crypto
+    .createHmac("sha256", secret)
     .update(`${purpose}:${email.toLowerCase()}:${otp}`)
     .digest();
+};
 
 export const generateOTP = () => crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 

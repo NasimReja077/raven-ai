@@ -33,10 +33,10 @@ export const useLogin = () => {
   const nav = useNavigate();
   return useMutation({
     mutationFn: authApi.login,
-    onSuccess: ({ data }) => {
-      // window.__accessToken = data.accessToken;
-      dispatch(setToken(data.accessToken));
-      dispatch(setUser(data.user));
+    onSuccess: ({ data: response }) => {
+      const { accessToken, user } = response.data;
+      dispatch(setToken(accessToken));
+      dispatch(setUser(user));
       toast.success("Welcome back!");
       nav("/");
     },
@@ -59,10 +59,10 @@ export const useVerifyOTP = () => {
   const nav = useNavigate();
   return useMutation({
     mutationFn: authApi.verifyOTP,
-    onSuccess: ({ data }) => {
-      // window.__accessToken = data.accessToken;
-      dispatch(setToken(data.accessToken));
-      dispatch(setUser(data.user));
+    onSuccess: ({ data: response }) => {
+      const { accessToken, user } = response.data;
+      dispatch(setToken(accessToken));
+      dispatch(setUser(user));
       toast.success("Email verified!");
       nav("/");
     },
