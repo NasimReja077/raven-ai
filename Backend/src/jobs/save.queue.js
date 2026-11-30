@@ -1,14 +1,15 @@
 // src/jobs/save.queue.js
 import { Queue } from "bullmq";
+import { config } from "../config/config.js";
 
 let _saveQueue = null;
 
 export const getSaveQueue = () => {
   if (!_saveQueue) {
-    if (!process.env.REDIS_URL) throw new Error("REDIS_URL is not set in .env");
+    if (!config.REDIS_URL) throw new Error("REDIS_URL is not set in .env");
 
     _saveQueue = new Queue("save-processing", {
-      connection: { url: process.env.REDIS_URL },
+      connection: { url: config.REDIS_URL },
       defaultJobOptions: {
         attempts: 3, // retry up to 3 times
         backoff: { 

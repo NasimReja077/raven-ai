@@ -10,6 +10,7 @@ import { scrapeContent } from "../services/scraper.service.js";
 import { processAIForSaveItem, reprocessFull, reprocessSummary } from "../services/aiProcessor.service.js";
 import { reEmbedItem } from "../services/embedding.service.js";
 import { QUEUE_NAME } from "../jobs/save.queue.js";
+import { config } from "../config/config.js";
 
 
 // handleProcessSave — Fresh save: scrape → AI → embed
@@ -142,12 +143,10 @@ let _worker = null;
 export const startWorker = () => {
      if (_worker) return _worker; // idempotent
 
-     if (!process.env.REDIS_URL) throw new Error("REDIS_URL is not set");
+     if (!config.REDIS_URL) throw new Error("REDIS_URL is not set");
 
      _worker = new Worker(QUEUE_NAME, jobRouter, {
-          connection: { 
-               url: process.env.REDIS_URL 
-          },
+          connection: { url: config.REDIS_URL },
           concurrency: 3,  // 3 parallel jobs — safe for Mistral rate limits
           limiter: { max: 10, duration: 60_000 }, // max 10 jobs/min per worker
      });
