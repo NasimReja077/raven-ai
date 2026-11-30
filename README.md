@@ -1,169 +1,218 @@
-# Raven - AI 🖤🐦
+<div align="center">
 
-> **"Raven remembers everything."**
+<img src="https://img.shields.io/badge/Raven-AI%20Knowledge%20Vault-7c3aed?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMiAyQzYuNDggMiAyIDYuNDggMiAxMnM0LjQ4IDEwIDEwIDEwIDEwLTQuNDggMTAtMTBTMTcuNTIgMiAxMiAyeiIvPjwvc3ZnPg==" />
 
-Raven - AI is an intelligent personal knowledge vault. Unlike traditional bookmarking apps that act as "link graveyards," Raven hoards, organizes, and automatically connects your saved articles, tweets, images, and PDFs into a living **Knowledge Graph**.
+# 🖤 Raven AI — Your Personal Knowledge Vault
 
-Inspired by the raven — the most intelligent bird, known for:
+**"Raven remembers everything."**
 
-Hoarding shiny, interesting things
-Remarkable memory — remembers faces, places, events
-Problem solving — sees patterns others miss
-Dark & mysterious aesthetic
+An AI-powered knowledge vault that saves, organizes, and resurfaces anything from the web — articles, YouTube videos, PDFs, tweets, GitHub repos — connected through a living Knowledge Graph.
 
----
-# Raven AI — Your Personal Knowledge Vault
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-7c3aed?style=flat-square)](https://raven-ai-3xlj.onrender.com)
+[![Backend API](https://img.shields.io/badge/Backend%20API-Render-0891b2?style=flat-square)](https://raven-ai-backend.onrender.com)
+[![License](https://img.shields.io/badge/License-ISC-green?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/Node.js-20+-339933?style=flat-square&logo=node.js)](https://nodejs.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
 
-Raven AI is a full-stack AI-powered knowledge vault that lets you save anything from the web — articles, YouTube videos, PDFs, tweets, GitHub repos, and images — and automatically organizes, connects, and resurfaces it using AI.
-
-**Live Demo:** [https://raven-ai-3xlj.onrender.com](https://raven-ai-3xlj.onrender.com)  
-**Backend API:** [https://raven-ai-backend.onrender.com](https://raven-ai-backend.onrender.com)
+</div>
 
 ---
 
-## Features
+## 🌟 Why Raven?
 
-**Smart Web Scraper** — Save any URL with automatic content type detection. Supports articles, YouTube videos, PDFs, images, tweets, and GitHub repositories. Uses Axios for fast scraping with Puppeteer as a fallback for JavaScript-heavy sites.
+Most bookmarking tools are link graveyards. You save something, forget it exists, and never see it again. **Raven is different.**
 
-**AI Semantic Search** — Find saved items by meaning, not just keywords. Powered by Mistral AI embeddings stored in a Pinecone vector database.
+Inspired by the raven — the most intelligent bird, known for hoarding shiny things, having a remarkable memory, and seeing patterns others miss — Raven doesn't just store links. It **reads**, **understands**, **connects**, and **resurfaces** your saved knowledge at the right moment.
+---
 
-**Auto Collections and Tags** — AI automatically clusters related saves and suggests tags using DBSCAN density-based clustering algorithms.
+## ✨ Key Features -
 
-**Knowledge Graph** — Visualizes connections between your saved items as an interactive D3.js graph.
+### 🔍 Smart Saving
+- **Auto Content Detection** — Automatically identifies articles, YouTube videos, PDFs, tweets, images, and GitHub repos from any URL
+- **Web Scraper with Fallback** — Axios for fast scraping; Puppeteer for JavaScript-heavy sites
+- **YouTube Transcript Extraction** — Saves and indexes full video transcripts
+- **PDF Text Extraction** — Indexes PDFs with `pdf-parse`; OCR for scanned images via Tesseract.js
+- **Chrome Extension** — Save any page with one click from your browser
 
-**PDF and Image OCR** — Extracts and indexes text from uploaded PDFs using pdf-parse and from images using Tesseract.js.
+### 🤖 AI Processing Pipeline
+- **Auto Summarization** — Generates 2-4 sentence summaries + punchy short notes via Mistral AI
+- **Key Points Extraction** — Distills 5 key takeaways per save
+- **AI Tag Generation** — Automatically creates and assigns relevant tags
+- **Topics & Keywords** — Extracts broad topics and specific domain keywords
+- **Difficulty Rating** — Labels content as beginner / intermediate / advanced
 
-**YouTube Transcript Extraction** — Saves and indexes full video transcripts for semantic search.
+### 🔎 Semantic Search
+- **Vector Embeddings** — Every save is embedded using Mistral's embedding model
+- **Pinecone Vector DB** — Fast approximate nearest-neighbor search across your vault
+- **Hybrid Search** — Combines semantic vector search with traditional text search
+- **Title/Tag Boosting** — Elevates exact matches above semantic results
 
-**Background Job Queue** — BullMQ and Redis handle async processing of saves without blocking the user experience.
+### 🕸️ Knowledge Graph
+- **D3.js Visualization** — Interactive force-directed graph of your entire vault
+- **Three Link Types** — Shared-tag links, cluster links, embedding-similarity links (cosine ≥ 0.80)
+- **Click-to-Inspect** — Click any node to open the save detail panel
 
-**Chrome Extension** — Save any page to your vault with one click directly from your browser.
+### 🎯 AI Clustering
+- **K-Means Clustering** — Groups semantically similar saves (K-Means++ initialization)
+- **DBSCAN Clustering** — Density-based clustering; handles noise/outliers
+- **AI-Generated Labels** — Each cluster gets a 2-4 word label from Mistral AI
+- **Parameter Suggestion** — Auto-suggests optimal DBSCAN epsilon using k-distance graphs
 
-**Secure Authentication** — JWT access tokens with refresh token rotation, HTTP-only cookies, OTP email verification, and password reset flow.
+### 📂 Organization
+- **Collections** — Custom folders with icons and descriptions
+- **Tags** — Color-coded labels; AI-generated + user-created
+- **Favorites** — Star saves for quick access
+- **Archive** — Soft-delete with restore capability
+- **Highlights** — Save text snippets with personal notes
 
-**Cloud File Storage** — Cloudinary handles image and file uploads.
+### 🔁 Resurfacing
+- **Memory Resurface** — Intelligently resurfaces saves you haven't seen in 30+ days
+- **Spaced Repetition Style** — Tracks resurface count and last-seen date
+- **Homepage Memories Strip** — Shows 3 resurfaced saves on every visit
+
+### 🔐 Authentication & Security
+- **JWT Access Tokens** — Short-lived (15m), stored in memory only
+- **Refresh Token Rotation** — Long-lived (30d), HTTP-only cookie; blacklisted on logout
+- **OTP Email Verification** — 6-digit OTP with 1-hour expiry via Nodemailer
+- **Password Reset Flow** — Secure token-based reset with email confirmation
+- **Redis Token Blacklist** — Invalidates tokens instantly on logout
+- **Rate Limiting** — Express-rate-limit on all API and auth routes
+
+### ⚡ Background Processing
+- **BullMQ Job Queue** — Async processing of saves without blocking the UI
+- **Redis-Backed Workers** — 3 concurrent workers with exponential backoff retry (3x)
+- **Job Priority Levels** — Fresh saves take priority over reprocessing jobs
 
 ---
 
-## Tech Stack
+## 🛠️ Tech Stack
+
+<table>
+<tr>
+<td valign="top" width="33%">
 
 ### Frontend
-- React 19 with Vite
-- Redux Toolkit and React Query for state management
+- React 19 + Vite 8
+- Redux Toolkit + React Query
 - React Router v7
-- Tailwind CSS v4 with shadcn/ui components
-- Framer Motion for animations
-- D3.js for knowledge graph visualization
-- Axios for API communication
+- Tailwind CSS v4
+- shadcn/ui components
+- Framer Motion
+- D3.js (knowledge graph)
+- Axios
+
+</td>
+<td valign="top" width="33%">
 
 ### Backend
-- Node.js with Express v5
-- MongoDB with Mongoose
-- Redis with BullMQ for job queues
-- Puppeteer for dynamic web scraping
-- Tesseract.js for OCR
-- Nodemailer for email
+- Node.js 20 + Express v5
+- MongoDB + Mongoose
+- Redis + BullMQ
+- Puppeteer (scraping fallback)
+- Tesseract.js (OCR)
+- Nodemailer
+- Multer + Cloudinary
 
-### AI and ML
-- Mistral AI for embeddings and AI processing
-- Pinecone for vector database and semantic search
-- DBSCAN clustering for auto-organization
+</td>
+<td valign="top" width="33%">
 
-### Infrastructure
-- Render (frontend static site + backend web service)
+### AI & Infrastructure
+- Mistral AI (LLM + Embeddings)
+- Pinecone (Vector DB)
+- Render (Hosting)
 - MongoDB Atlas
 - Redis Cloud
-- Cloudinary
+- Cloudinary (File Storage)
+
+</td>
+</tr>
+</table>
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
 ```
 raven-ai/
-├── Frontend/               # React + Vite frontend
-│   ├── src/
-│   │   ├── features/       # Feature modules
-│   │   │   ├── auth/       # Login, signup, OTP, password reset
-│   │   │   ├── saves/      # Save items, favorites, archive
-│   │   │   ├── collections/# Collections management
-│   │   │   ├── tags/       # Tag management
-│   │   │   ├── clusters/   # AI clusters view
-│   │   │   ├── graph/      # Knowledge graph
-│   │   │   └── user/       # User profile
-│   │   ├── components/ui/  # Reusable UI components
-│   │   ├── lib/            # Axios instance, utilities
-│   │   └── router/         # App routing
-│   └── public/
-│       └── _redirects      # SPA routing for Render
+├── Frontend/                    # React + Vite SPA
+│   └── src/
+│       ├── features/            # Feature-sliced architecture
+│       │   ├── auth/            # Login, signup, OTP, password reset
+│       │   ├── saves/           # Core save CRUD + detail view
+│       │   ├── collections/     # Collection management
+│       │   ├── tags/            # Tag management
+│       │   ├── clusters/        # AI clusters view
+│       │   ├── graph/           # D3 knowledge graph
+│       │   └── user/            # Profile + settings
+│       ├── components/
+│       │   ├── common/          # SaveCard, FilterTabs, modals
+│       │   ├── layout/          # AppLayout, Topbar, Sidebar
+│       │   └── ui/              # shadcn primitives + custom
+│       ├── app/                 # Redux store + UI slice
+│       ├── lib/                 # Axios instance, React Query client, utils
+│       └── hooks/               # useDebounce, useIsMobile
 │
-├── Backend/                # Node.js + Express backend
-│   ├── src/
-│   │   ├── routes/         # API route definitions
-│   │   ├── models/         # Mongoose models
-│   │   ├── services/       # Business logic
-│   │   │   ├── scraper.service.js
-│   │   │   ├── ai.service.js
-│   │   │   ├── embedding.service.js
-│   │   │   ├── clustering.service.js
-│   │   │   └── upload.service.js
-│   │   ├── middlewares/    # Auth, rate limiting, error handling
-│   │   ├── workers/        # BullMQ background workers
-│   │   └── config/         # Database, Cloudinary config
-│   └── server.js
+├── Backend/                     # Node.js + Express REST API
+│   └── src/
+│       ├── routes/              # Auth, saves, collections, tags, clusters, graph
+│       ├── controllers/         # Request handlers
+│       ├── models/              # Mongoose schemas (User, SaveItem, Tag, Collection)
+│       ├── services/
+│       │   ├── scraper.service.js      # Web scraping pipeline
+│       │   ├── ai.service.js           # Mistral AI wrapper
+│       │   ├── aiProcessor.service.js  # Full AI pipeline
+│       │   ├── embedding.service.js    # Vector processing + Pinecone
+│       │   ├── clustering.service.js   # K-Means clustering
+│       │   └── dbscan.service.js       # DBSCAN clustering
+│       ├── workers/             # BullMQ background workers
+│       ├── jobs/                # Queue definitions
+│       ├── middlewares/         # Auth, rate limiting, validation, error handling
+│       └── config/              # DB, Redis, Cloudinary, Pinecone, Mailer
 │
-└── Extension/              # Chrome browser extension
-    ├── manifest.json
-    ├── popup.html
-    ├── popup.js
-    ├── background.js
-    └── content.js
+└── Extension/                   # Chrome browser extension
+    ├── manifest.json            # MV3 manifest
+    ├── popup.html / popup.js    # Extension UI
+    ├── background.js            # Service worker + context menus
+    └── content.js               # Token bridge (web app ↔ extension)
+
 ```
 
 ---
 
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/signup` | Register new user |
-| POST | `/api/auth/login` | Login |
-| POST | `/api/auth/logout` | Logout |
-| POST | `/api/auth/refresh-token` | Refresh access token |
-| POST | `/api/auth/verify-otp` | Verify email OTP |
-| POST | `/api/auth/forgot-password` | Request password reset |
-| POST | `/api/auth/reset-password` | Reset password |
-| GET | `/api/saves` | Get all saved items |
-| POST | `/api/saves` | Create new save |
-| DELETE | `/api/saves/:id` | Delete a save |
-| GET | `/api/collections` | Get all collections |
-| POST | `/api/collections` | Create collection |
-| GET | `/api/tags` | Get all tags |
-| GET | `/api/clusters` | Get AI clusters |
-| GET | `/api/graph` | Get knowledge graph data |
-| GET | `/api/users/me` | Get current user profile |
-
----
-
-## Local Development Setup
+## 🚀 Getting Started
 
 ### Prerequisites
+
 - Node.js 20+
 - MongoDB Atlas account
-- Redis Cloud account
-- Mistral AI API key
-- Pinecone account
-- Cloudinary account
+- Redis Cloud account (or local Redis)
+- Mistral AI API key — [console.mistral.ai](https://console.mistral.ai)
+- Pinecone account — [pinecone.io](https://pinecone.io)
+- Cloudinary account — [cloudinary.com](https://cloudinary.com)
+- Gmail account with App Password for email
 
 ### Backend Setup
 
 ```bash
-cd Backend
+# Clone the repository
+git clone https://github.com/NasimReja077/raven-ai.git
+cd raven-ai/Backend
+
+# Install dependencies
 npm install
+
+# Install Puppeteer's Chrome binary
 npx puppeteer browsers install chrome
+
+# Create environment file
+cp .env.sample .env
+# Fill in all required values in .env
+
+# Start development server
+npm run dev
 ```
 
-Create `Backend/.env`:
+**Backend `.env` reference:**
 
 ```env
 NODE_ENV=development
@@ -172,39 +221,35 @@ PORT=5000
 MONGODB_URI=your_mongodb_uri
 JWT_SECRET=your_jwt_secret
 JWT_REFRESH_SECRET=your_jwt_refresh_secret
-OTP_SECRET=your_otp_hmac_secret
-ACCESS_TOKEN_TTL_SECONDS=900
-REFRESH_TOKEN_TTL_SECONDS=604800
-OTP_EXPIRY_SECONDS=300
-OTP_RESEND_COOLDOWN_SECONDS=60
-OTP_MAX_ATTEMPTS=5
+JWT_EXPIRE=7d
+JWT_REFRESH_EXPIRE=30d
+JWT_COOKIE_EXPIRE=30
 
+# Redis
+REDIS_URL=redis://default:password@host:6379
+
+# Cloudinary
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-EMAIL_USER=your_email
-EMAIL_PASS=your_email_app_password
-EMAIL_FROM_TEAM_NAME=RavenAi Team
+# AI
+MISTRAL_API_KEY=your_mistral_api_key
 
 REDIS_URL=your_redis_url
-RABBITMQ_URL=your_rabbitmq_url
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
 
 MISTRAL_API_KEY=your_mistral_key
 
 PINECONE_API_KEY=your_pinecone_key
-PINECONE_INDEX=raven-embeddings
+PINECONE_INDEX=raven
 
+# Email (Gmail App Password)
+EMAIL_USER=your.email@gmail.com
+EMAIL_PASS=your_app_password
+EMAIL_FROM_TEAM_NAME=Raven AI Team
+
+# Frontend URL (for CORS + email links)
 FRONTEND_URL=http://localhost:5173
-```
-
-Start the backend:
-
-```bash
-npm run dev
 ```
 
 In another terminal, start the email worker (and, if needed, the save-processing
@@ -237,24 +282,20 @@ local Docker, or to the public API URL used by your deployment.
 ### Frontend Setup
 
 ```bash
-cd Frontend
+cd raven-ai/Frontend
+
+# Install dependencies
 npm install
-```
 
-Create `Frontend/.env`:
+# Create environment file
+cp .env.sample .env
+# Set VITE_API_URL=http://localhost:5000/api
 
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
-Start the frontend:
-
-```bash
+# Start development server
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173` when started with Vite. Port `5173` is
-not used by this setup.
+Frontend runs at `http://localhost:5173`
 
 ---
 
@@ -310,14 +351,20 @@ VITE_API_URL=https://your-backend.onrender.com/api
 
 ---
 
-## Author
+## 👤 Author
 
-**Nasim Reja Mondal**  
-GitHub: [NasimReja077](https://github.com/NasimReja077)  
-LinkedIn: [linkedin.com/in/nasimrejamondal](https://www.linkedin.com/in/nasimrejamondal)
+**Nasim Reja Mondal**
+
+- 💼 GitHub: [@NasimReja077](https://github.com/NasimReja077)
+- 🔗 LinkedIn: [linkedin.com/in/nasim-reja-mondal](https://linkedin.com/in/nasim-reja-mondal)
+- 📧 Email: rejanasim611@gmail.com
 
 ---
 
-## License
+<div align="center">
 
-ISC
+**Built with 🖤 by Nasim Reja Mondal**
+
+*"Like the raven, Raven remembers everything — so you don't have to."*
+
+</div>
