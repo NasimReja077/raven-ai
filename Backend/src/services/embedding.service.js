@@ -37,7 +37,7 @@ const meanPool = (vectors) => {
  *   1. Fetch item from MongoDB
  *   2. Build fullText (title + description + summary + highlights + keyPoints)
  *   3. Chunk with RecursiveCharacterTextSplitter
- *   4. Batch-embed all chunks via Mistral
+ *   4. Batch-embed all chunks via Gemini
  *   5. Upsert vectors to Pinecone (for RAG search)
  *   6. Compute mean-pool embedding → save to SaveItem.embedding (for local cosine similarity)
  */
@@ -95,7 +95,7 @@ export const processAndStoreEmbedding = async (itemId) => {
   const validEmbeddings = []; // only the embeddings paired with a valid chunk
 
   for (let i = 0; i < chunks.length; i++) {
-    if (!embeddings[i] || chunks[i].length < 40) continue;
+    if (!embeddings[i]) continue;
 
     const vectorId = `${item.user.toString()}_${item._id.toString()}_${i}`;
     vectors.push({
@@ -125,6 +125,22 @@ export const processAndStoreEmbedding = async (itemId) => {
     return [];
   }
 
+  // Persist local embeddings first so semantic search and clustering don't
+  // depend on Pinecone availability.
+  const meanEmbedding = meanPool(validEmbeddings);
+  await SaveItem.updateOne(
+    { _id: itemId },
+    {
+      $set: {
+        embeddingId: vectorIds[0] || null,
+        hasEmbedding: vectorIds.length > 0,
+        embeddingVersion: (item.embeddingVersion || 0) + 1,
+        processedAt: new Date(),
+        ...(meanEmbedding ? { embedding: meanEmbedding } : {}),
+      },
+    }
+  );
+
   // Upsert to Pinecone in batches
   const pineconeIndex = await getPineconeIndex();
   let upsertedCount = 0;
@@ -136,25 +152,6 @@ export const processAndStoreEmbedding = async (itemId) => {
       `📌 Pinecone upsert: ${upsertedCount}/${vectors.length} vectors for item ${itemId}`
     );
   }
-
-  // ── FIX: Compute mean-pool embedding for local cosine similarity 
-
-  const meanEmbedding = meanPool(validEmbeddings);
-
-  // Update MongoDB
-  await SaveItem.updateOne(
-    { _id: itemId },
-    {
-      $set: {
-        embeddingId: vectorIds[0] || null,
-        hasEmbedding: vectorIds.length > 0,
-        embeddingVersion: (item.embeddingVersion || 0) + 1,
-        processedAt: new Date(),
-        // NEW: persist mean embedding so graph + clustering work locally
-        ...(meanEmbedding ? { embedding: meanEmbedding } : {}),
-      },
-    }
-  );
 
   console.log(`✅ Stored ${vectors.length} Pinecone vectors + mean embedding for item ${itemId}`);
   return vectorIds;

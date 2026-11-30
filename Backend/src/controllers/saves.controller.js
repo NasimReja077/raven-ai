@@ -144,7 +144,7 @@ export const getAllSaves = asyncHandler(async (req, res) => {
 
     const scored = candidates
       .map((save) => {
-        let score = save.embedding?.length
+        let score = save.embedding?.length === queryEmbedding.length
           ? cosineSimilarity(queryEmbedding, save.embedding)
           : 0;
         if (
