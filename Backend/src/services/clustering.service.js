@@ -167,7 +167,12 @@ export const clusterUserItems = async (userId, options = {}) => {
   );
 
   if (validItems.length < MIN_ITEMS_FOR_CLUSTER) {
-    return { clusters: [], totalItems: validItems.length, k: 0 };
+    return {
+      clusters: [],
+      totalItems: validItems.length,
+      k: 0,
+      message: `Need at least ${MIN_ITEMS_FOR_CLUSTER} items with valid embeddings to cluster. Currently have ${validItems.length}.`,
+    };
   }
 
   const points = validItems.map((item) => item.embedding);

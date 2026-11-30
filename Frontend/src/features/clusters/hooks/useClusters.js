@@ -22,9 +22,17 @@ export const useRunClustering = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: clustersApi.runKMeans,
-    onSuccess: () => {
+    onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: ["clusters"] });
-      toast.success("Clustering complete!");
+      const result = response.data.data;
+      if (result.message && result.clusters.length === 0) {
+        toast.error(result.message);
+      } else {
+        toast.success(`Clustering complete: ${result.clusters.length} clusters found.`);
+      }
+    },
+    onError: (error) => {
+      toast.error(error.response?.data?.message || "Clustering failed. Check the backend logs.");
     },
   });
 };
