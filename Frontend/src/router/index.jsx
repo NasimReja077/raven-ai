@@ -5,17 +5,13 @@ import AuthLayout from "../components/layout/AuthLayout";
 import ErrorPage from "../components/pages/ErrorPage";
 import NotFound from "../components/pages/NotFound.jsx";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../components/ui/Spinner";
+import LoadingScreen from "../components/common/LoadingScreen";
 
 const Lazy = (imp) => {
      const C = lazy(imp);
      return (props) => (
           <Suspense
-               fallback={
-                    <div className="flex-1 flex items-center justify-center h-full">
-                         <Spinner size="lg" />
-                    </div>
-               }
+               fallback={<LoadingScreen fullScreen={false} message="Loading page..." />}
           >
                <C {...props} />
           </Suspense>
@@ -40,8 +36,12 @@ const GraphPage = Lazy(() => import("../features/graph/pages/GraphPage"));
 const ClustersPage = Lazy(
      () => import("../features/clusters/pages/ClustersPage"),
 );
+const ChatPage = Lazy(() => import("../features/chat/pages/ChatPage"));
 const CollectionPage = Lazy(
      () => import("../features/collections/pages/CollectionPage"),
+);
+const CollectionsPage = Lazy(
+     () => import("../features/collections/pages/CollectionsPage"),
 );
 const TagPage = Lazy(() => import("../features/tags/pages/TagPage"));
 const SettingsPage = Lazy(() => import("../features/user/pages/SettingsPage"));
@@ -64,8 +64,15 @@ const ResetPasswordPage = Lazy(
 const OAuthCallbackPage = Lazy(
      () => import("../features/auth/pages/OAuthCallbackPage"),
 );
+const LandingPage = Lazy(
+     () => import("../features/landing/pages/LandingPage.jsx"),
+);
 
 export const router = createBrowserRouter([
+     {
+          path: "landing",
+          element: <LandingPage />,
+     },
      {
           path: "/",
           element: <AppLayout />,
@@ -76,8 +83,10 @@ export const router = createBrowserRouter([
                { path: "archive", element: <ArchivePage /> },
                { path: "graph", element: <GraphPage /> },
                { path: "clusters", element: <ClustersPage /> },
+               { path: "chat", element: <ChatPage /> },
                { path: "saves/:id", element: <SaveDetailPage /> },
                { path: "saves/:id/edit", element: <EditSavePage /> },
+               { path: "collections", element: <CollectionsPage /> },
                { path: "collections/:id", element: <CollectionPage /> },
                { path: "tags/:id", element: <TagPage /> },
                { path: "settings", element: <SettingsPage /> },

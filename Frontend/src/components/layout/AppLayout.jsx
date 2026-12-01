@@ -5,21 +5,17 @@ import { selectIsAuth, selectAuthLoading } from "../../features/auth/store/auth.
 import AppSidebar from "./AppSidebar";
 import Topbar from "./Topbar";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
-import { Spinner } from "../ui/Spinner";
+import LoadingScreen from "../common/LoadingScreen";
 
 export default function AppLayout() {
   const isAuth    = useSelector(selectIsAuth);
   const isLoading = useSelector(selectAuthLoading);
 
-  if (isLoading) return (
-    <div className="h-screen flex items-center justify-center bg-background">
-      <Spinner size="lg" />
-    </div>
-  );
-  if (!isAuth) return <Navigate to="/login" replace />;
+  if (isLoading) return <LoadingScreen message="Checking your vault..." />;
+  if (!isAuth) return <Navigate to="/landing" replace />;
 
   return (
-    <SidebarProvider defaultOpen={true}>
+    <SidebarProvider defaultOpen={false}>
       <div className="flex h-screen w-full overflow-hidden bg-background">
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1 min-w-0 overflow-hidden">

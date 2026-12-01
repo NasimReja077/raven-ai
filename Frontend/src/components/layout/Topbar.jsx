@@ -1,6 +1,7 @@
 // src/components/layout/Topbar.jsx
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import {
   RiSearchLine,
   RiAddLine,
@@ -10,6 +11,7 @@ import {
   RiPriceTag3Line,
   RiMoonLine,
   RiSunLine,
+  RiChat3Line,
 } from "react-icons/ri";
 import { HiOutlineSparkles } from "react-icons/hi2";
 import { setSearch, setSemantic } from "../../app/ui.slice";
@@ -29,35 +31,25 @@ import UploadFileModal from "../common/UploadFileModal";
 import CreateCollectionModal from "../common/CreateCollectionModal";
 import CreateTagModal from "../common/CreateTagModal";
 import { cn } from "../../lib/utils";
-
-function useTheme() {
-  const [dark, setDark] = useState(() =>
-    document.documentElement.classList.contains("dark"),
-  );
-  const toggle = useCallback(() => {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("raven-theme", next ? "dark" : "light");
-    setDark(next);
-  }, [dark]);
-  return { dark, toggle };
-}
+import { useTheme } from "@/hooks/useTheme";
 
 export default function Topbar() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { search, semantic } = useSelector((s) => s.ui);
   const [modal, setModal] = useState(null);
   const { dark, toggle } = useTheme();
 
   return (
     <>
-      <header className="h-14 border-b border-border flex items-center gap-2 px-3 bg-background/90 backdrop-blur-sm shrink-0 z-10 sticky top-0">
-        {/* Sidebar toggle (shadcn) */}
-        <SidebarTrigger className="text-muted-foreground hover:text-foreground shrink-0" />
-        <Separator orientation="vertical" className="h-5 mx-0.5" />
+      <header className="sticky top-0 z-10 grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,min(36rem,calc(100%_-_200px)))_minmax(0,1fr)] items-center gap-3 border-b border-border bg-background/90 px-3 backdrop-blur-sm">
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarTrigger className="text-muted-foreground hover:text-foreground shrink-0" />
+          <Separator orientation="vertical" className="h-5 mx-0.5" />
+        </div>
 
         {/* Search */}
-        <div className="flex-1 max-w-xl relative">
+        <div className="relative w-full min-w-0">
           <RiSearchLine className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-3.5 h-3.5 pointer-events-none" />
           <input
             type="text"
@@ -89,7 +81,17 @@ export default function Topbar() {
         </div>
 
         {/* Right controls */}
-        <div className="flex items-center gap-1.5 ml-auto">
+        <div className="flex min-w-0 items-center justify-self-end gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("/chat")}
+            className="hidden h-8 gap-1.5 rounded-xl px-2.5 text-xs xl:flex"
+          >
+            <RiChat3Line size={14} />
+            <span>Ask Raven</span>
+          </Button>
+
           {/* Theme toggle */}
           <button
             onClick={toggle}
@@ -104,9 +106,9 @@ export default function Topbar() {
             <DropdownMenuTrigger asChild>
               <Button
                 size="sm"
-                className="gap-1.5 text-xs font-semibold h-8 px-3 rounded-xl"
+                className="gap-1.5 text-xs font-semibold h-8 px-2.5 rounded-xl"
               >
-                <RiAddLine size={14} /> New
+                <RiAddLine size={14} /> <span className="hidden xl:inline">New</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
