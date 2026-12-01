@@ -12,30 +12,16 @@ export default function SplashScreen() {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#0a0a0a] flex flex-col items-center justify-center select-none">
+    <div className="fixed inset-0 z-[9999] bg-[#071711] flex flex-col items-center justify-center select-none">
       {/* Subtle radial glow */}
       <div className="absolute inset-0 pointer-events-none"
-        style={{ background: "radial-gradient(ellipse 60% 40% at 50% 50%, rgba(124,58,237,0.12) 0%, transparent 70%)" }} />
+        style={{ background: "radial-gradient(ellipse 60% 40% at 50% 50%, rgba(82,214,154,0.14) 0%, transparent 70%)" }} />
 
-      {/* Logo */}
       <div className={cn(
         "transition-all duration-500",
         phase >= 0 ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
       )}>
-        <img
-          src="/Raven AI Logo.png"
-          alt="Raven"
-          className="w-20 h-20 rounded-2xl object-cover shadow-2xl mb-6"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-            document.getElementById("splash-fallback").style.display = "flex";
-          }}
-        />
-        {/* Fallback */}
-        <div
-          id="splash-fallback"
-          className="hidden w-20 h-20 rounded-2xl bg-white/5 border border-white/10 items-center justify-center mb-6 shadow-2xl"
-        >
+        <div className="mb-6 grid h-20 w-20 place-items-center rounded-2xl border border-white/10 bg-white/5 shadow-2xl">
           <span className="text-4xl font-black text-white">R</span>
         </div>
       </div>
