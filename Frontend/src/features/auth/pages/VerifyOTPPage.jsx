@@ -27,12 +27,12 @@ export default function VerifyOTPPage() {
   } = useForm({ resolver: zodResolver(schema) });
 
   return (
-    <div className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 shadow-2xl text-center">
+    <div className="rounded-3xl border border-border bg-card/80 p-6 text-center text-card-foreground shadow-xl backdrop-blur-xl sm:p-8">
       <div className="text-4xl mb-3">📬</div>
-      <h2 className="text-xl font-bold text-white mb-1">Check your email</h2>
-      <p className="text-sm text-white/40 mb-6">
+      <h2 className="mb-1 text-xl font-bold text-foreground">Check your email</h2>
+      <p className="mb-6 text-sm text-muted-foreground">
         We sent a 6-digit OTP to{" "}
-        <span className="text-violet-400">{email}</span>
+        <span className="text-primary">{email}</span>
       </p>
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-400">
@@ -47,7 +47,7 @@ export default function VerifyOTPPage() {
           {...register("otp")}
           placeholder="000000"
           maxLength={6}
-          className="text-center text-2xl tracking-[0.5em] bg-white/5 border-white/10 text-white h-12 focus:border-violet-500"
+          className="h-12 border-input bg-background/80 text-center text-2xl tracking-[0.5em] text-foreground placeholder:text-muted-foreground focus:border-primary"
         />
         {errors.otp && (
           <p className="text-xs text-red-400">{errors.otp.message}</p>
@@ -59,7 +59,7 @@ export default function VerifyOTPPage() {
       <button
         onClick={() => resend({ email })}
         disabled={resending}
-        className="mt-4 text-sm text-white/40 hover:text-white/70 transition-colors"
+        className="mt-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         {resending ? "Sending…" : "Resend OTP"}
       </button>

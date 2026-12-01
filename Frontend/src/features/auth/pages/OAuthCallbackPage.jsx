@@ -18,7 +18,7 @@ export default function OAuthCallbackPage() {
   }, [isAuth, isLoading, navigate]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#080808] text-sm text-white/60">
+    <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
       Completing Google sign-in…
     </div>
   );

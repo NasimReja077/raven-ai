@@ -7,10 +7,10 @@ export default function GoogleAuthButton() {
     <div className="mt-5">
       <div className="relative mb-4">
         <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-white/10" />
+          <span className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center">
-          <span className="bg-[#111] px-3 text-xs text-white/40">
+          <span className="bg-card px-3 text-xs text-muted-foreground">
             or continue with
           </span>
         </div>

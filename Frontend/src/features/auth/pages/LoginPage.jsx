@@ -32,13 +32,13 @@ export default function LoginPage() {
   } = useForm({ resolver: zodResolver(schema) });
 
   return (
-    <div className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 shadow-2xl">
-      <h2 className="text-xl font-bold text-white mb-1 text-center">
+    <div className="rounded-3xl border border-border bg-card/80 p-6 text-card-foreground shadow-xl backdrop-blur-xl sm:p-8">
+      <h2 className="mb-1 text-center text-xl font-bold text-foreground">
         Welcome back
       </h2>
-      <p className="text-sm text-white/40 text-center mb-6">
+      <p className="mb-6 text-center text-sm text-muted-foreground">
         Don't have an account?{" "}
-        <Link to="/signup" className="text-violet-400 hover:text-violet-300">
+        <Link to="/signup" className="text-primary hover:opacity-80">
           Sign up
         </Link>
       </p>
@@ -56,12 +56,12 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit((d) => mutate(d))} className="space-y-4">
         <div className="space-y-1.5">
-          <Label className="text-white/60 text-xs">Email</Label>
+          <Label className="text-xs text-muted-foreground">Email</Label>
           <Input
             {...register("email")}
             type="email"
             placeholder="alan@example.com"
-            className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus:border-violet-500"
+            className="border-input bg-background/80 text-foreground placeholder:text-muted-foreground focus:border-primary"
           />
           {errors.email && (
             <p className="text-xs text-red-400">{errors.email.message}</p>
@@ -69,10 +69,10 @@ export default function LoginPage() {
         </div>
         <div className="space-y-1.5">
           <div className="flex justify-between items-center">
-            <Label className="text-white/60 text-xs">Password</Label>
+            <Label className="text-xs text-muted-foreground">Password</Label>
             <Link
               to="/forgot-password"
-              className="text-[11px] text-violet-400 hover:text-violet-300"
+              className="text-[11px] text-primary hover:opacity-80"
             >
               Forgot?
             </Link>
@@ -81,7 +81,7 @@ export default function LoginPage() {
             {...register("password")}
             type="password"
             placeholder="••••••••"
-            className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus:border-violet-500"
+            className="border-input bg-background/80 text-foreground placeholder:text-muted-foreground focus:border-primary"
           />
           {errors.password && (
             <p className="text-xs text-red-400">{errors.password.message}</p>

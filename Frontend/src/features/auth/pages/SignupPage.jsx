@@ -22,10 +22,10 @@ export default function SignupPage() {
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
 
   return (
-    <div className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 shadow-2xl">
-      <h2 className="text-xl font-bold text-white mb-1 text-center">Create account</h2>
-      <p className="text-sm text-white/40 text-center mb-6">
-        Already have one? <Link to="/login" className="text-violet-400 hover:text-violet-300">Sign in</Link>
+    <div className="rounded-3xl border border-border bg-card/80 p-6 text-card-foreground shadow-xl backdrop-blur-xl sm:p-8">
+      <h2 className="mb-1 text-center text-xl font-bold text-foreground">Create account</h2>
+      <p className="mb-6 text-center text-sm text-muted-foreground">
+        Already have one? <Link to="/login" className="text-primary hover:opacity-80">Sign in</Link>
       </p>
       {error && <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-400">{error.response?.data?.message || "Signup failed"}</div>}
       <form onSubmit={handleSubmit((d) => mutate(d))} className="space-y-3">
@@ -36,9 +36,9 @@ export default function SignupPage() {
           { name: "confirmPassword", label: "Confirm password", type: "password", placeholder: "••••••••" },
         ].map(({ name, label, type, placeholder }) => (
           <div key={name} className="space-y-1">
-            <Label className="text-white/60 text-xs">{label}</Label>
+            <Label className="text-xs text-muted-foreground">{label}</Label>
             <Input {...register(name)} type={type} placeholder={placeholder}
-              className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus:border-violet-500" />
+              className="border-input bg-background/80 text-foreground placeholder:text-muted-foreground focus:border-primary" />
             {errors[name] && <p className="text-xs text-red-400">{errors[name].message}</p>}
           </div>
         ))}
@@ -47,7 +47,7 @@ export default function SignupPage() {
         </Button>
       </form>
       <GoogleAuthButton />
-      <p className="text-[10px] text-white/25 text-center mt-4">By signing up, you agree to our Terms & Privacy Policy.</p>
+      <p className="mt-4 text-center text-[10px] text-muted-foreground">By signing up, you agree to our Terms & Privacy Policy.</p>
     </div>
   );
 }
