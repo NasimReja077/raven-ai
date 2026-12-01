@@ -46,6 +46,65 @@ Inspired by the raven — the most intelligent bird, known for hoarding shiny th
 - **Pinecone Vector DB** — Fast approximate nearest-neighbor search across your vault
 - **Hybrid Search** — Combines semantic vector search with traditional text search
 - **Title/Tag Boosting** — Elevates exact matches above semantic results
+- **Chat with Your Vault** — Ask questions over your saves and get grounded answers with clickable citations
+
+Chat with your vault at `POST /api/chat` (authentication required) or through
+the authenticated Socket.IO `chat:ask` event. Both accept only a question,
+return up to 8 cited saves, and are limited to 20 requests per user per
+15 minutes. Pinecone document indexes use the Documents API with API version
+`2026-07`; configure `PINECONE_EMBEDDING_FIELD` and `PINECONE_TEXT_FIELD` to
+match the field names in your index schema if they differ from the defaults.
+Chat uses Gemini dense-vector search first, then tries Pinecone text and
+integrated-embedding search if the index rejects that vector field. The text
+field must support full-text search or integrated embedding for these fallbacks.
+Reprocess existing saves with `POST /api/saves/:id/reprocess` so they are
+written through the Documents API and can be retrieved by chat.
+
+#### Postman test
+
+- Method and URL: `POST http://localhost:5000/api/chat`
+- Authorization: **Bearer Token** — use the access token returned by login.
+- Header: `Content-Type: application/json`
+- Body (**raw**, **JSON**):
+
+```json
+{
+  "question": "What did I save about transformer attention?"
+}
+```
+
+Successful requests return `success: true` and a `data` object containing the
+grounded answer, provider, and citations. Ask a topic that exists in your own
+saved items; an empty vault and questions with no matching saves return honest
+empty-state answers instead of generated guesses.
+
+Example response:
+
+```json
+{
+  "statusCode": 200,
+  "message": "Vault answer generated",
+  "data": {
+    "answer": "Your saved notes describe attention as a way to combine information from multiple positions. [Source 1]",
+    "sources": [
+      {
+        "saveId": "665f1a0b2f3c4d5e6a7b8c9d",
+        "title": "Transformer attention notes",
+        "type": "note",
+        "url": "https://example.com/transformer-notes",
+        "score": 0.87,
+        "snippet": "Self-attention computes relationships between tokens..."
+      }
+    ],
+    "provider": "groq",
+    "emptyVault": false
+  },
+  "success": true
+}
+```
+
+The Socket.IO client sends `chat:ask` with `{ "question": "..." }`; the server
+acknowledges with `{ "success": true, "data": { ... } }` or an error message.
 
 ### 🕸️ Knowledge Graph
 - **D3.js Visualization** — Interactive force-directed graph of your entire vault
