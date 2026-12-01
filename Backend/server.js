@@ -36,6 +36,15 @@ const startServer = async () => {
       console.log(`✅ Ravin AI running on port ${PORT}`);
     });
 
+    if (process.env.RUN_WORKERS === "true") {
+      await import("./src/workers/processItem.worker.js");
+      if (process.env.RABBITMQ_URL) {
+        await import("./src/workers/email.worker.js");
+      } else {
+        console.warn("RABBITMQ_URL is not configured; email worker is disabled");
+      }
+    }
+
     const shutdown = async () => {
       await new Promise((resolve) => io.close(resolve));
       await closeRabbitMQ();

@@ -132,6 +132,8 @@ const jobRouter = async (job) => {
 
 // Worker factory
 
+const WORKER_CONCURRENCY = Number(process.env.SAVE_WORKER_CONCURRENCY) || 3;
+
 /**
  * startWorker()
  * Starts the BullMQ worker. Call once at app startup.
@@ -147,7 +149,7 @@ export const startWorker = () => {
 
      _worker = new Worker(QUEUE_NAME, jobRouter, {
           connection: { url: config.REDIS_URL },
-          concurrency: 3,  // 3 parallel jobs — safe for AI provider rate limits
+          concurrency: WORKER_CONCURRENCY,
           limiter: { max: 10, duration: 60_000 }, // max 10 jobs/min per worker
      });
 
@@ -203,7 +205,7 @@ export const startWorker = () => {
      process.once("SIGTERM", () => shutdown("SIGTERM"));
      process.once("SIGINT", () => shutdown("SIGINT"));
 
-     console.log("✅ processItem worker started (concurrency: 3)");
+     console.log(`✅ processItem worker started (concurrency: ${WORKER_CONCURRENCY})`);
      return _worker;
 };
 
