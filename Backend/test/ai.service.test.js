@@ -13,6 +13,7 @@ const {
      generateStructuredOutput,
      generateEmbedding,
      generateEmbeddingsBatch,
+     generateRAGAnswer,
 } = await import("../src/services/ai.service.js");
 
 after(() => {
@@ -79,6 +80,41 @@ test("falls back to Gemini when Groq returns invalid structured output", async (
      assert.match(requestedUrls[1], /generativelanguage\.googleapis\.com/);
 });
 
+test("retries an unavailable configured Gemini model with the supported default", async () => {
+     const originalModel = process.env.GEMINI_MODEL;
+     process.env.GEMINI_MODEL = "gemini-2.5-flash";
+     const requestedUrls = [];
+     fetchHandler = async (url) => {
+          const requestUrl = String(url);
+          requestedUrls.push(requestUrl);
+          if (requestUrl.includes("groq.com")) {
+               return jsonResponse({ error: { message: "provider unavailable" } }, 503);
+          }
+          if (requestUrl.includes("gemini-2.5-flash")) {
+               return jsonResponse({
+                    error: {
+                         code: 404,
+                         message: "This model is no longer available.",
+                         status: "NOT_FOUND",
+                    },
+               }, 404);
+          }
+          return jsonResponse({
+               candidates: [{ content: { parts: [{ text: '{"summary":"Gemini result"}' }] } }],
+          });
+     };
+
+     try {
+          const result = await generateStructuredOutput("Return a JSON summary");
+
+          assert.deepEqual(result, { summary: "Gemini result" });
+          assert.ok(requestedUrls.some((url) => url.includes("gemini-3.8-flash")));
+     } finally {
+          if (originalModel === undefined) delete process.env.GEMINI_MODEL;
+          else process.env.GEMINI_MODEL = originalModel;
+     }
+});
+
 test("generates ordered content embeddings with Gemini only", async () => {
      const requests = [];
      fetchHandler = async (url, options) => {
@@ -125,4 +161,42 @@ test("sends short valid queries to Gemini for embeddings", async () => {
 
      assert.deepEqual(result, [0.7, 0.8]);
      assert.equal(requested, true);
+});
+
+test("reports the provider that answered a grounded RAG request", async () => {
+     fetchHandler = async () =>
+          jsonResponse({
+               choices: [{ message: { content: "Your notes describe clustering. [Source 1]" } }],
+               usage: { total_tokens: 18 },
+          });
+
+     const result = await generateRAGAnswer({
+          question: "What do my notes say about clustering?",
+          context: [{ title: "Clustering notes", text: "Clustering groups similar saves." }],
+          userName: "Raven user",
+     });
+
+     assert.equal(result.provider, "groq");
+     assert.match(result.answer, /\[Source 1\]/);
+});
+
+test("reports Gemini when it answers after Groq fails", async () => {
+     fetchHandler = async (url) => {
+          if (String(url).includes("groq.com")) {
+               return jsonResponse({ error: { message: "provider unavailable" } }, 503);
+          }
+          return jsonResponse({
+               candidates: [{
+                    content: { parts: [{ text: "Your saved notes cover clustering. [Source 1]" }] },
+               }],
+          });
+     };
+
+     const result = await generateRAGAnswer({
+          question: "What do my notes say about clustering?",
+          context: [{ title: "Clustering notes", text: "Clustering groups similar saves." }],
+     });
+
+     assert.equal(result.provider, "gemini");
+     assert.match(result.answer, /\[Source 1\]/);
 });

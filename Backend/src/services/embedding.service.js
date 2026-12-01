@@ -1,7 +1,11 @@
 // src/services/embedding.service.js
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { generateEmbeddingsBatch, generateEmbedding } from "./ai.service.js";
-import { getPineconeIndex } from "../config/pinecone.config.js";
+import {
+  deletePineconeDocuments,
+  pineconeDocumentFields,
+  upsertPineconeDocuments,
+} from "../config/pinecone.config.js";
 import { SaveItem } from "../models/SaveItem.models.js";
 export { generateEmbedding as embedText };
 
@@ -11,7 +15,7 @@ const splitter = new RecursiveCharacterTextSplitter({
   separators: ["\n\n", "\n", ". ", "! ", "? ", " ", ""],
 });
 
-const PINECONE_BATCH_SIZE = 100;
+const PINECONE_BATCH_SIZE = 96;
 
 export const chunkText = async (text) => {
   if (!text || !text.trim()) return [];
@@ -38,7 +42,7 @@ const meanPool = (vectors) => {
  *   2. Build fullText (title + description + summary + highlights + keyPoints)
  *   3. Chunk with RecursiveCharacterTextSplitter
  *   4. Batch-embed all chunks via Gemini
- *   5. Upsert vectors to Pinecone (for RAG search)
+ *   5. Upsert documents to Pinecone (for RAG search)
  *   6. Compute mean-pool embedding → save to SaveItem.embedding (for local cosine similarity)
  */
 export const processAndStoreEmbedding = async (itemId) => {
@@ -89,38 +93,37 @@ export const processAndStoreEmbedding = async (itemId) => {
   // Batch embed
   const embeddings = await generateEmbeddingsBatch(chunks);
 
-  // Build Pinecone vectors
-  const vectors = [];
+  // Build Pinecone documents with Gemini embeddings for the document index.
+  const documents = [];
   const vectorIds = [];
   const validEmbeddings = []; // only the embeddings paired with a valid chunk
+  const fields = pineconeDocumentFields;
 
   for (let i = 0; i < chunks.length; i++) {
     if (!embeddings[i]) continue;
 
     const vectorId = `${item.user.toString()}_${item._id.toString()}_${i}`;
-    vectors.push({
-      id: vectorId,
-      values: embeddings[i],
-      metadata: {
-        userId: item.user.toString(),
-        itemId: item._id.toString(),
-        chunkIndex: i,
-        text: chunks[i].slice(0, 500),
-        type: item.type || "link",
-        title: (item.title || "Untitled").slice(0, 150),
-        platform: item.sourceMeta?.platform || "website",
-        createdAt: item.createdAt?.toISOString() || new Date().toISOString(),
-        clusterId: item.clusterId || "",
-        isArchived: Boolean(item.isArchived),
-        isFavorite: Boolean(item.isFavorite),
-        difficulty: item.difficulty || "intermediate",
-      },
+    documents.push({
+      _id: vectorId,
+      [fields.embedding]: embeddings[i],
+      [fields.userId]: item.user.toString(),
+      [fields.itemId]: item._id.toString(),
+      chunkIndex: i,
+      [fields.text]: chunks[i].slice(0, 500),
+      [fields.type]: item.type || "link",
+      [fields.title]: (item.title || "Untitled").slice(0, 150),
+      [fields.platform]: item.sourceMeta?.platform || "website",
+      [fields.createdAt]: item.createdAt?.toISOString() || new Date().toISOString(),
+      [fields.clusterId]: item.clusterId || "",
+      [fields.isArchived]: Boolean(item.isArchived),
+      [fields.isFavorite]: Boolean(item.isFavorite),
+      [fields.difficulty]: item.difficulty || "intermediate",
     });
     vectorIds.push(vectorId);
     validEmbeddings.push(embeddings[i]);
   }
 
-  if (vectors.length === 0) {
+  if (documents.length === 0) {
     console.warn(`⚠️ No valid vectors built for item ${itemId}`);
     return [];
   }
@@ -141,47 +144,30 @@ export const processAndStoreEmbedding = async (itemId) => {
     }
   );
 
-  // Upsert to Pinecone in batches
-  const pineconeIndex = await getPineconeIndex();
+  // Upsert document records in batches supported by Pinecone's Documents API.
   let upsertedCount = 0;
-  for (let i = 0; i < vectors.length; i += PINECONE_BATCH_SIZE) {
-    const batch = vectors.slice(i, i + PINECONE_BATCH_SIZE);
-    await pineconeIndex.upsert(batch);
+  for (let i = 0; i < documents.length; i += PINECONE_BATCH_SIZE) {
+    const batch = documents.slice(i, i + PINECONE_BATCH_SIZE);
+    await upsertPineconeDocuments(batch);
     upsertedCount += batch.length;
     console.log(
-      `📌 Pinecone upsert: ${upsertedCount}/${vectors.length} vectors for item ${itemId}`
+      `📌 Pinecone upsert: ${upsertedCount}/${documents.length} documents for item ${itemId}`
     );
   }
 
-  console.log(`✅ Stored ${vectors.length} Pinecone vectors + mean embedding for item ${itemId}`);
+  console.log(`✅ Stored ${documents.length} Pinecone documents + mean embedding for item ${itemId}`);
   return vectorIds;
 };
 
 // Delete embeddings from Pinecone + clear MongoDB fields
 export const deleteEmbeddings = async (itemId, userId) => {
   if (!itemId || !userId) return;
-  try {
-    const index = await getPineconeIndex();
-    await index.deleteMany({
-      filter: {
-        itemId: { $eq: itemId.toString() },
-        userId: { $eq: userId.toString() },
-      },
-    });
-    console.log(`🗑 Deleted Pinecone vectors for item ${itemId}`);
-  } catch {
-    // Fallback for starter plans that don't support filter-delete
-    try {
-      const index = await getPineconeIndex();
-      const ids = Array.from(
-        { length: 200 },
-        (_, i) => `${userId}_${itemId}_${i}`
-      );
-      await index.deleteMany(ids);
-    } catch (err) {
-      console.error(`Fallback delete failed for ${itemId}:`, err.message);
-    }
-  }
+  const fields = pineconeDocumentFields;
+  await deletePineconeDocuments({
+    [fields.itemId]: { $eq: itemId.toString() },
+    [fields.userId]: { $eq: userId.toString() },
+  });
+  console.log(`🗑 Deleted Pinecone documents for item ${itemId}`);
 };
 
 export const reEmbedItem = async (itemId) => {
