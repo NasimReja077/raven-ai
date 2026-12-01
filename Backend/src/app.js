@@ -18,6 +18,7 @@ import collectionsRouter from "./routes/collections.routes.js";
 import tagsRouter from "./routes/tags.routes.js";
 import clusteringRouter from "./routes/clustering.routes.js";
 import graphRouter from "./routes/graph.routes.js";
+import chatRouter from "./routes/chat.routes.js";
 
 const app = express();
 
@@ -26,8 +27,12 @@ app.use(helmet());
 
 app.use(
   cors({
-    origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
-     methods: [ "GET", "POST", "PUT", "DELETE" ],
+    origin: [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      process.env.FRONTEND_URL,
+    ].filter(Boolean),
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     credentials: true,
   }),
 );
@@ -49,6 +54,7 @@ app.use("/api/collections", collectionsRouter);
 app.use("/api/tags", tagsRouter);
 app.use("/api/clusters", clusteringRouter);
 app.use("/api/graph", graphRouter);
+app.use("/api/chat", chatRouter);
 
 app.get("/", (req, res) => res.send("Raven AI running..."));
 

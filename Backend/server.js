@@ -1,10 +1,13 @@
 import 'dotenv/config';
 
+import { createServer } from "node:http";
+import { Server } from "socket.io";
 import app from "./src/app.js";
 import connectDatabase from "./src/config/database.js";
 import { connectToRabbitMQ } from "./src/config/rabbitmq.config.js";
 import { closeRabbitMQ } from "./src/config/rabbitmq.config.js";
 import { connection as redis } from "./src/config/redis.config.js";
+import { configureChatSocket } from "./src/sockets/chat.socket.js";
 import "./src/config/cloudinary.config.js";
 
 console.log("🚀 SERVER STARTING...");
@@ -15,13 +18,26 @@ const startServer = async () => {
     await connectToRabbitMQ();
 
     const PORT = process.env.PORT || 5000;
+    const server = createServer(app);
+    const allowedOrigins = [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      process.env.FRONTEND_URL,
+    ].filter(Boolean);
+    const io = new Server(server, {
+      cors: {
+        origin: allowedOrigins,
+        credentials: true,
+      },
+    });
+    configureChatSocket(io);
 
-    const server = app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`✅ Ravin AI running on port ${PORT}`);
     });
 
     const shutdown = async () => {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => io.close(resolve));
       await closeRabbitMQ();
       const mongoose = await import("mongoose");
       await mongoose.default.disconnect();

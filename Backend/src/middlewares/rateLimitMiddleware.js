@@ -42,3 +42,37 @@ export const resendOtpLimiter = createLimiter({ name: "otp-resend", windowSecond
 export const forgotPasswordLimiter = createLimiter({ name: "forgot-password", windowSeconds: 60 * minute, limit: 5 });
 export const refreshLimiter = createLimiter({ name: "refresh", windowSeconds: 15 * minute, limit: 60 });
 export const googleLimiter = createLimiter({ name: "google-oauth", windowSeconds: 15 * minute, limit: 30 });
+const CHAT_LIMIT = 20;
+const CHAT_WINDOW_SECONDS = 15 * minute;
+
+export const checkChatRateLimit = async (userId) => {
+  const key = `rate-limit:chat:${userId}`;
+  const [count, ttl] = await redis.eval(
+    incrementScript,
+    1,
+    key,
+    String(CHAT_WINDOW_SECONDS),
+  );
+  return {
+    allowed: Number(count) <= CHAT_LIMIT,
+    remaining: Math.max(0, CHAT_LIMIT - Number(count)),
+    retryAfter: Math.max(1, Number(ttl)),
+  };
+};
+
+export const chatLimiter = async (req, res, next) => {
+  try {
+    const limit = await checkChatRateLimit(req.user._id.toString());
+    res.setHeader("RateLimit-Limit", String(CHAT_LIMIT));
+    res.setHeader("RateLimit-Remaining", String(limit.remaining));
+    res.setHeader("RateLimit-Reset", String(limit.retryAfter));
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(limit.retryAfter));
+      return next(new ApiError(429, "Too many chat requests. Please try again later."));
+    }
+    return next();
+  } catch (error) {
+    console.error('Chat rate limiter failed:', error.message);
+    return next(new ApiError(503, "Request protection is temporarily unavailable."));
+  }
+};
