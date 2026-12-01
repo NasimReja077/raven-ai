@@ -75,7 +75,7 @@ export const updateTag = asyncHandler(async (req, res) => {
   const tag = await Tag.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
   if (!tag) throw new ApiError(404, "Tag not found");
   return res.status(200).json(new ApiResponse(200, tag, "Tag updated"));
@@ -104,7 +104,7 @@ export const archiveTag = asyncHandler(async (req, res) => {
   const tag = await Tag.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: { isArchived: Boolean(archive) } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!tag) throw new ApiError(404, "Tag not found");
 
@@ -127,7 +127,7 @@ export const addTagToSave = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: saveId, user: req.user._id },
     { $addToSet: { tags: tagId } },
-    { new: true }
+    { returnDocument: "after" }
   )
     .populate("tags", "name color")
     .populate("collections", "name icon")
@@ -152,7 +152,7 @@ export const removeTagFromSave = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: saveId, user: req.user._id },
     { $pull: { tags: tagId } },
-    { new: true }
+    { returnDocument: "after" }
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");

@@ -4,6 +4,7 @@ import { Collection } from "../models/Collection.models.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { paginateArray } from "../utils/paginateArray.js";
 import { scrapeContent } from "../services/scraper.service.js";
 import { generateEmbedding } from "../services/ai.service.js";
 import {
@@ -142,7 +143,7 @@ export const getAllSaves = asyncHandler(async (req, res) => {
 
     const searchTerm = search.toLowerCase().trim();
 
-    const scored = candidates
+    const ranked = candidates
       .map((save) => {
         let score = save.embedding?.length === queryEmbedding.length
           ? cosineSimilarity(queryEmbedding, save.embedding)
@@ -167,21 +168,17 @@ export const getAllSaves = asyncHandler(async (req, res) => {
         return { ...save, score, embedding: undefined };
       })
       .filter((s) => s.score > 0.4)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, Number(limit));
+      .sort((a, b) => b.score - a.score);
+    const { items: scored, pagination } = paginateArray(
+      ranked,
+      Number(page),
+      Number(limit),
+    );
 
     return res.status(200).json(
       new ApiResponse(
         200,
-        {
-          saves: scored,
-          pagination: {
-            total: scored.length,
-            page: 1,
-            limit: Number(limit),
-            totalPages: 1,
-          },
-        },
+        { saves: scored, pagination },
         "Semantic search results",
       ),
     );
@@ -413,7 +410,7 @@ export const updateSave = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: updates },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");
@@ -471,7 +468,7 @@ export const addHighlight = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $push: { highlights: { text: text.slice(0, 500), note: note || "" } } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!save) throw new ApiError(404, "Save not found");
   addReprocessJob({
@@ -491,7 +488,7 @@ export const deleteHighlight = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $pull: { highlights: { _id: req.params.hId } } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!save) throw new ApiError(404, "Save not found");
   return res
@@ -518,7 +515,7 @@ export const addToCollection = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $addToSet: { collections: collectionId } },
-    { new: true },
+    { returnDocument: "after" },
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");
@@ -538,7 +535,7 @@ export const removeFromCollection = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $pull: { collections: collectionId } },
-    { new: true },
+    { returnDocument: "after" },
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");

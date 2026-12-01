@@ -205,7 +205,7 @@ export const addSaveToCollection = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: saveId, user: req.user._id },
     { $addToSet: { collections: collection._id } },
-    { new: true },
+    { returnDocument: "after" },
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");
@@ -237,7 +237,7 @@ export const removeSaveFromCollection = asyncHandler(async (req, res) => {
   const save = await SaveItem.findOneAndUpdate(
     { _id: req.params.saveId, user: req.user._id },
     { $pull: { collections: collection._id } },
-    { new: true },
+    { returnDocument: "after" },
   )
     .populate("tags", "name color")
     .populate("collections", "name icon");
