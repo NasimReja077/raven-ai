@@ -16,6 +16,26 @@ services:
         value: "1"
       - key: PUPPETEER_CACHE_DIR
         value: /opt/render/.cache/puppeteer
+
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-001
+
+      - key: PINECONE_NAMESPACE
+        value: __default__
+      - key: PINECONE_TEXT_FIELD
+        value: chunk_text
+      - key: PINECONE_USE_INTEGRATED_EMBED
+        value: "true"
+      - key: PINECONE_EMBEDDING_FIELD
+        value: embedding
+
+      - key: EMAIL_FROM_TEAM_NAME
+        value: Raven AI Team
+
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
@@ -40,8 +60,6 @@ services:
         sync: false
       - key: EMAIL_PASS
         sync: false
-      - key: EMAIL_FROM_TEAM_NAME
-        value: Raven AI Team
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY
@@ -50,21 +68,15 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
-      - key: GROQ_MODEL
-        value: openai/gpt-oss-20b
       - key: GEMINI_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.8-flash
-      - key: GEMINI_EMBED_MODEL
-        value: gemini-embedding-001
       - key: PINECONE_API_KEY
         sync: false
       - key: PINECONE_INDEX
         sync: false
-      - key: PINECONE_NAMESPACE
-        value: __default__
-
+      - key: PINECONE_INDEX_HOST
+        sync: false
+        
   - type: web
     name: raven-ai-frontend
     runtime: static
