@@ -58,6 +58,25 @@ test("uses Groq as the primary text provider", async () => {
      );
 });
 
+test("adds the JSON-mode instruction to structured Groq requests", async () => {
+     let requestBody;
+     fetchHandler = async (_url, options) => {
+          requestBody = JSON.parse(options.body);
+          return jsonResponse({
+               choices: [{ message: { content: '{"label":"Knowledge"}' } }],
+          });
+     };
+
+     const result = await generateStructuredOutput(
+          "Give this cluster a short label.",
+     );
+
+     assert.deepEqual(result, { label: "Knowledge" });
+     assert.ok(
+          requestBody.messages.some((message) => /json/i.test(message.content)),
+     );
+});
+
 test("falls back to Gemini when Groq returns invalid structured output", async () => {
      const requestedUrls = [];
      fetchHandler = async (url) => {

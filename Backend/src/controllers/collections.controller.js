@@ -102,10 +102,7 @@ export const updateCollection = asyncHandler(async (req, res) => {
   const collection = await Collection.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: updates },
-    { 
-      new: true, 
-      runValidators: true 
-    },
+    { returnDocument: "after", runValidators: true },
   );
 
   if (!collection) throw new ApiError(404, "Collection not found");

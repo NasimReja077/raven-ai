@@ -55,8 +55,8 @@ Return ONLY valid JSON: { "tags": ["tag1", "tag2", "tag3"] }`;
             $inc: { usageCount: 1 },
           },
           { 
-            upsert: true, 
-            new: true 
+            upsert: true,
+            returnDocument: "after",
           },
         );
         return tag._id;

@@ -308,7 +308,7 @@ PINECONE_API_KEY=your_pinecone_key
 PINECONE_INDEX=raven
 PINECONE_NAMESPACE=__default__
 PINECONE_EMBEDDING_FIELD=embedding
-PINECONE_TEXT_FIELD=text
+PINECONE_TEXT_FIELD=chunk_text
 # Optional: use the host from this exact index to skip describeIndex lookup.
 # PINECONE_INDEX_HOST=your-index-host.svc.region.pinecone.io
 
@@ -345,12 +345,16 @@ run `npx puppeteer browsers list` and set this variable to the full executable
 path shown for Chrome on that machine.
 
 The backend generates Gemini embeddings with 1024 dimensions. The Pinecone
-index must accept that dimension, and its embedding/text field names must match
-`PINECONE_EMBEDDING_FIELD` and `PINECONE_TEXT_FIELD`. The backend currently
-generates embeddings itself; `PINECONE_USE_INTEGRATED_EMBED` is not a supported
-backend setting. If saves were previously embedded with a different provider,
-reprocess them with the authenticated `POST /api/saves/:id/reprocess` endpoint
-to generate and store their embeddings using the current Gemini configuration.
+index must declare `PINECONE_EMBEDDING_FIELD` (normally `embedding`) as a
+`dense_vector` field with dimension `1024`. For text-search fallback,
+`PINECONE_TEXT_FIELD` (normally `chunk_text`) must be a `string` field with
+`full_text_search` enabled. Pinecone does not allow changing a document
+index's schema after creation, so create a new index with these fields if the
+current schema is missing them, then update `PINECONE_INDEX` and
+`PINECONE_INDEX_HOST` in Render. The backend generates embeddings itself;
+`PINECONE_USE_INTEGRATED_EMBED` is not a supported backend setting. After
+switching indexes, reprocess saves with the authenticated
+`POST /api/saves/:id/reprocess` endpoint.
 
 For Render Free, set `RUN_WORKERS=true` and `SAVE_WORKER_CONCURRENCY=1` in the
 backend service environment so it processes save jobs in the same web service.

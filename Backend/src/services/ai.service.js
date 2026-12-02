@@ -41,7 +41,15 @@ const parseStructuredResponse = (text) => {
 
 const requestGroqCompletion = async (prompt, options, structured) => {
      const messages = [];
-     if (options.system) messages.push({ role: "system", content: options.system });
+     if (options.system || structured) {
+          const system = [
+               options.system,
+               ...(structured
+                    ? ["Return a valid JSON object; use json as the response format."]
+                    : []),
+          ].filter(Boolean).join("\n");
+          messages.push({ role: "system", content: system });
+     }
      messages.push({ role: "user", content: prompt });
 
      const data = await getGroqClient().chat.completions.create({
@@ -136,9 +144,11 @@ const generateText = async (prompt, options = {}, structured = false) => {
                               (${Math.min(2500, (options.maxTokens || 1500) * 2)})`
                          );
                          return await requestGroqCompletion(
+                              prompt,
                               {...options,
                                    maxTokens: Math.min(2500, (options.maxTokens || 1500) * 2),
-                              },structured
+                              },
+                              structured
                          );
                     } catch (retryError) {
                          failures.push(`Groq: ${retryError.message}`);
