@@ -29,9 +29,15 @@ export default function CreateCollectionModal({ isOpen, onClose }) {
           {/* Icon picker */}
           <div>
             <Label className="text-xs text-muted-foreground mb-2 block">Icon</Label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid max-h-40 grid-cols-7 gap-1.5 overflow-y-auto p-1">
               {ICON_OPTIONS.map((k) => (
-                <button type="button" key={k} onClick={() => setIcon(k)}
+                <button
+                  type="button"
+                  key={k}
+                  onClick={() => setIcon(k)}
+                  aria-label={`${k} collection icon`}
+                  aria-pressed={icon === k}
+                  title={k}
                   className={cn("w-8 h-8 rounded-lg text-base flex items-center justify-center border transition-all",
                     icon === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-border/80 hover:bg-accent")}>
                   {getIcon(k)}
