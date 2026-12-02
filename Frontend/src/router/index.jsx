@@ -48,6 +48,9 @@ const SettingsPage = Lazy(() => import("../features/user/pages/SettingsPage"));
 const ProfilePage = Lazy(
      () => import("../features/user/pages/ProfilePage.jsx"),
 );
+const AnalyticsPage = Lazy(
+     () => import("../features/analytics/pages/AnalyticsPage.jsx"),
+);
 
 // Auth pages
 const LoginPage = Lazy(() => import("../features/auth/pages/LoginPage"));
@@ -91,6 +94,7 @@ export const router = createBrowserRouter([
                { path: "tags/:id", element: <TagPage /> },
                { path: "settings", element: <SettingsPage /> },
                { path: "profile", element: <ProfilePage /> },
+               { path: "analytics", element: <AnalyticsPage /> },
           ],
      },
      {

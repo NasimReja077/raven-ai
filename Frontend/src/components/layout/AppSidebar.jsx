@@ -6,7 +6,7 @@ import { useSelector } from "react-redux";
 import {
   RiHome4Line, RiHeartLine, RiArchiveLine, RiShareLine,
   RiApps2Line, RiFolderLine, RiSettings3Line, RiLogoutBoxLine,
-  RiChat3Line,
+  RiChat3Line, RiBarChart2Line,
 } from "react-icons/ri";
 
 import {
@@ -37,6 +37,7 @@ import { cn } from "../../lib/utils";
 const NAV_MAIN = [
   { label: "All Saves", to: "/",         icon: RiHome4Line, end: true },
   { label: "Favorites", to: "/favorites", icon: RiHeartLine },
+  { label: "Analytics", to: "/analytics", icon: RiBarChart2Line },
   { label: "Collections", to: "/collections", icon: RiFolderLine },
   { label: "Graph",     to: "/graph",     icon: RiShareLine },
   { label: "Clusters",  to: "/clusters",  icon: RiApps2Line },
