@@ -8,8 +8,8 @@
 
 An AI-powered knowledge vault that saves, organizes, and resurfaces anything from the web — articles, YouTube videos, PDFs, tweets, GitHub repos — connected through a living Knowledge Graph.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-7c3aed?style=flat-square)](https://raven-ai-3xlj.onrender.com)
-[![Backend API](https://img.shields.io/badge/Backend%20API-Render-0891b2?style=flat-square)](https://raven-ai-backend.onrender.com)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-7c3aed?style=flat-square)](https://raven-ai-frontend-3d0d.onrender.com/)
+[![Backend API](https://img.shields.io/badge/Backend%20API-Render-0891b2?style=flat-square)](https://raven-ai-backend-3d0d.onrender.com/)
 [![License](https://img.shields.io/badge/License-ISC-green?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-20+-339933?style=flat-square&logo=node.js)](https://nodejs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
