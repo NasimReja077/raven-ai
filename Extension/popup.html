@@ -1,70 +1,278 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{width:360px;min-height:160px;font-family:-apple-system,'Segoe UI',sans-serif;background:#080810;color:#ede9fe}
-.header{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid #1f1c38;background:#0a0818}
-.logo{width:26px;height:26px;border-radius:7px;object-fit:cover}
-.app-name{font-size:14px;font-weight:800;color:#fff;letter-spacing:-.3px}
-.badge{margin-left:auto;font-size:10px;padding:2px 8px;border-radius:5px;background:#7c3aed1a;color:#a78bfa;border:1px solid #7c3aed33;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
-.content{padding:14px}
-#login-state,#success-state{display:none}
-#save-state{display:none}
-#login-state{text-align:center;padding:24px 0}
-#login-state p{font-size:13px;color:#7c6eaa;margin-bottom:14px}
-#login-state a{display:inline-block;background:#7c3aed;color:#fff;padding:9px 22px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none}
-.page-info{background:#0f0d1f;border-radius:10px;padding:10px 12px;margin-bottom:10px;border:1px solid #2a2448}
-.page-title{font-size:12px;font-weight:600;color:#c4b5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.page-url{font-size:10px;color:#6b5fa6;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-textarea{width:100%;background:#0f0d1f;border:1px solid #2a2448;border-radius:9px;color:#ede9fe;font-size:12px;padding:9px 11px;resize:none;outline:none;font-family:inherit;height:60px;transition:border-color .15s}
-textarea:focus{border-color:#7c3aed}
-textarea::placeholder{color:#4b4270}
-.save-btn{width:100%;margin-top:10px;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .15s;display:flex;align-items:center;justify-content:center;gap:7px;letter-spacing:-.1px}
-.save-btn:hover{opacity:.88}
-.save-btn:disabled{opacity:.45;cursor:not-allowed}
-.error-msg{font-size:11px;color:#f87171;margin-top:8px;padding:7px 10px;background:#f8717110;border-radius:7px;border:1px solid #f8717128;display:none;line-height:1.4}
-#success-state{text-align:center;padding:28px 0}
-.ok-icon{width:52px;height:52px;border-radius:50%;background:#16a34a18;border:2px solid #16a34a40;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:24px}
-#success-state h3{font-size:15px;font-weight:800;color:#fff;margin-bottom:4px}
-#success-state p{font-size:12px;color:#7c6eaa}
-.view-btn{display:inline-flex;align-items:center;gap:5px;margin-top:14px;background:#0f0d1f;color:#a78bfa;padding:8px 18px;border-radius:9px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #7c3aed33;transition:border-color .15s}
-.view-btn:hover{border-color:#7c3aed88}
-.spinner{width:13px;height:13px;border-radius:50%;border:2px solid #ffffff25;border-top-color:#fff;animation:spin .65s linear infinite;display:inline-block;flex-shrink:0}
-@keyframes spin{to{transform:rotate(360deg)}}
-</style>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0b0b12;
+      color: #f4f2fb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 360px;
+      min-height: 220px;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 85% -15%, rgb(124 58 237 / 18%), transparent 48%),
+        #0b0b12;
+    }
+    button, textarea { font: inherit; }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 15px 17px;
+      border-bottom: 1px solid #ffffff0d;
+      background: #101018c9;
+    }
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid #a78bfa40;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #8b5cf6, #5b21b6);
+      box-shadow: 0 4px 18px #7c3aed35;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 850;
+    }
+    .brand-copy { min-width: 0; }
+    .brand-name { font-size: 14px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-caption { margin-top: 2px; color: #9692a6; font-size: 10px; }
+    .badge {
+      max-width: 128px;
+      margin-left: auto;
+      overflow: hidden;
+      padding: 5px 9px;
+      border: 1px solid #ffffff12;
+      border-radius: 999px;
+      background: #ffffff08;
+      color: #c4bfd2;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .content { padding: 16px; }
+    #login-state, #success-state, #save-state { display: none; }
+    #login-state, #success-state { padding: 18px 4px 12px; text-align: center; }
+    .state-icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 13px;
+      place-items: center;
+      border: 1px solid #a78bfa30;
+      border-radius: 16px;
+      background: #7c3aed18;
+      color: #c4b5fd;
+      font-size: 21px;
+    }
+    .state-icon.success {
+      border-color: #34d39935;
+      background: #10b98116;
+      color: #6ee7b7;
+    }
+    .state-title { margin: 0; color: #f7f5fc; font-size: 15px; font-weight: 700; }
+    .state-copy {
+      max-width: 270px;
+      margin: 7px auto 16px;
+      color: #a09bae;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .primary-btn, .secondary-btn {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform .15s, border-color .15s, background .15s, opacity .15s;
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 0 13px;
+      background: linear-gradient(120deg, #8b5cf6, #6d3ce4);
+      box-shadow: 0 5px 18px #6d3ce428;
+      color: #fff;
+    }
+    .primary-btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .primary-btn:disabled { cursor: wait; opacity: .7; }
+    .secondary-btn {
+      padding: 0 12px;
+      border-color: #ffffff14;
+      background: #ffffff08;
+      color: #d3cde1;
+    }
+    .secondary-btn:hover { border-color: #a78bfa55; background: #7c3aed14; }
+    .page-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      margin-bottom: 15px;
+      padding: 12px;
+      border: 1px solid #ffffff10;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #171621, #111119);
+    }
+    .page-icon {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 10px;
+      background: #8b5cf61a;
+      color: #c4b5fd;
+      font-size: 15px;
+    }
+    .page-meta { min-width: 0; padding-top: 1px; }
+    .page-title {
+      overflow: hidden;
+      color: #f0edf7;
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.4;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .page-url {
+      overflow: hidden;
+      margin-top: 4px;
+      color: #898497;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .field-label {
+      display: block;
+      margin: 0 0 7px 2px;
+      color: #c7c2d1;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      outline: none;
+      padding: 10px 11px;
+      border: 1px solid #ffffff14;
+      border-radius: 12px;
+      background: #101018;
+      color: #f4f2fb;
+      font-size: 12px;
+      line-height: 1.5;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    textarea:focus { border-color: #8b5cf6a6; box-shadow: 0 0 0 3px #8b5cf61c; }
+    textarea::placeholder { color: #716d7c; }
+    .error-msg {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 10px;
+      border: 1px solid #f8717133;
+      border-radius: 10px;
+      background: #ef444410;
+      color: #fca5a5;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 13px;
+      color: #777383;
+      font-size: 10px;
+    }
+    .footer button {
+      padding: 3px 0;
+      border: 0;
+      background: transparent;
+      color: #b6a2f5;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .footer button:hover { color: #ddd2ff; }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      border: 2px solid #ffffff45;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
 </head>
 <body>
-<div class="header">
-  <img src="icons/icon48.png" class="logo" alt="" onerror="this.style.display='none'"/>
-  <span class="app-name">Raven AI</span>
-  <span class="badge" id="user-badge">checking…</span>
-</div>
-<div class="content">
-  <div id="login-state">
-    <p>Log in to Raven AI to save pages.</p>
-    <a href="http://localhost:5173/login" target="_blank">Open Raven AI →</a>
-  </div>
-  <div id="save-state">
-    <div class="page-info">
-      <div class="page-title" id="page-title">Loading…</div>
-      <div class="page-url"   id="page-url"></div>
+  <header class="header">
+    <div class="brand-mark" aria-hidden="true">R</div>
+    <div class="brand-copy">
+      <div class="brand-name">Raven AI</div>
+      <div class="brand-caption">Your personal knowledge vault</div>
     </div>
-    <textarea id="note" placeholder="Add a note… (optional)" maxlength="500"></textarea>
-    <div class="error-msg" id="error-msg"></div>
-    <button class="save-btn" id="save-btn">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-      Save to Raven
-    </button>
-  </div>
-  <div id="success-state">
-    <div class="ok-icon">✓</div>
-    <h3>Saved!</h3>
-    <p>Raven is processing this page…</p>
-    <a href="http://localhost:5173" target="_blank" class="view-btn">View in Raven →</a>
-  </div>
-</div>
-<script src="popup.js"></script>
+    <span class="badge" id="user-badge">Connecting…</span>
+  </header>
+
+  <main class="content">
+    <section id="login-state">
+      <div class="state-icon" aria-hidden="true">↗</div>
+      <h1 class="state-title">Connect to Raven</h1>
+      <p class="state-copy" id="login-detail">
+        Open Raven AI and sign in. The extension will connect automatically.
+      </p>
+      <button class="primary-btn" id="login-btn" type="button">Open Raven and sign in</button>
+    </section>
+
+    <section id="save-state">
+      <div class="page-card">
+        <div class="page-icon" aria-hidden="true">↗</div>
+        <div class="page-meta">
+          <div class="page-title" id="page-title">Loading page…</div>
+          <div class="page-url" id="page-url"></div>
+        </div>
+      </div>
+      <label class="field-label" for="note">Add a note <span style="color:#858091;font-weight:400">(optional)</span></label>
+      <textarea id="note" placeholder="Why is this worth saving?" maxlength="500"></textarea>
+      <div class="error-msg" id="error-msg" role="alert"></div>
+      <button class="primary-btn" id="save-btn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+        <span>Save to Raven</span>
+      </button>
+      <footer class="footer">
+        <span>Saved pages are processed by Raven AI</span>
+        <button id="open-app-btn" type="button">Open app ↗</button>
+      </footer>
+    </section>
+
+    <section id="success-state">
+      <div class="state-icon success" aria-hidden="true">✓</div>
+      <h1 class="state-title">Saved to Raven</h1>
+      <p class="state-copy">Your page is in the vault. Raven is processing it now.</p>
+      <button class="secondary-btn" id="success-open-btn" type="button">View your vault ↗</button>
+    </section>
+  </main>
+  <script src="popup.js"></script>
 </body>
 </html>

@@ -1,38 +1,34 @@
 // ─── Extension popup.js (complete rewrite) ───────────────────────────────────
 
-const DEFAULT_API = "http://localhost:5000/api";
-
-function getApiUrl() {
-  return localStorage.getItem("raven-api-url") || DEFAULT_API;
-}
+const DEFAULT_API = "https://raven-ai-backend-3d0d.onrender.com/api";
+const DEFAULT_APP = "https://raven-ai-frontend-3d0d.onrender.com";
 
 const $ = (id) => document.getElementById(id);
 const show = (el) => { if (el) el.style.display = "block"; };
 const hide = (el) => { if (el) el.style.display = "none"; };
 
 async function storedToken() {
-  return new Promise((res) =>
-    chrome.storage.local.get(["accessToken", "apiUrl"], (r) => {
-      if (r.apiUrl) window.__ravenApiUrl = r.apiUrl;
-      res(r.accessToken ?? null);
-    })
-  );
-}
-
-function apiUrl() {
-  return window.__ravenApiUrl || DEFAULT_API;
+  const { accessToken, apiUrl, appUrl } = await chrome.storage.local.get([
+    "accessToken",
+    "apiUrl",
+    "appUrl",
+  ]);
+  window.__ravenApiUrl = apiUrl || DEFAULT_API;
+  window.__ravenAppUrl = appUrl || DEFAULT_APP;
+  return accessToken || null;
 }
 
 async function doRefresh() {
   try {
-    const r = await fetch(`${apiUrl()}/auth/refresh-token`, {
+    const r = await fetch(`${window.__ravenApiUrl}/auth/refresh-token`, {
       method: "POST", credentials: "include",
     });
     if (!r.ok) return null;
     const d = await r.json();
-    if (d.accessToken) {
-      chrome.storage.local.set({ accessToken: d.accessToken });
-      return d.accessToken;
+    const token = d.data?.accessToken || d.accessToken;
+    if (token) {
+      await chrome.storage.local.set({ accessToken: token });
+      return token;
     }
   } catch {}
   return null;
@@ -40,7 +36,7 @@ async function doRefresh() {
 
 async function getUser(token) {
   try {
-    const r = await fetch(`${apiUrl()}/auth/me`, {
+    const r = await fetch(`${window.__ravenApiUrl}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       credentials: "include",
     });
@@ -51,22 +47,40 @@ async function getUser(token) {
 }
 
 async function savePage(url, note, token) {
-  const r = await fetch(`${apiUrl()}/saves`, {
+  const request = (accessToken) => fetch(`${window.__ravenApiUrl}/saves`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
     credentials: "include",
     body: JSON.stringify({ url, userNote: note }),
   });
-  if (!r.ok) { const e = await r.json(); throw new Error(e.message || "Save failed"); }
-  return r.json();
+
+  let response = await request(token);
+  if (response.status === 401) {
+    const refreshedToken = await doRefresh();
+    if (refreshedToken) response = await request(refreshedToken);
+  }
+  if (!response.ok) {
+    let message = `Could not save this page (HTTP ${response.status}).`;
+    try {
+      const error = await response.json();
+      message = error.message || error.data?.message || message;
+    } catch {}
+    throw new Error(message);
+  }
+  return response.json();
 }
 
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const appUrl = () => window.__ravenAppUrl || DEFAULT_APP;
+  const openApp = (path = "/") => chrome.tabs.create({ url: `${appUrl()}${path}` });
   const titleEl = $("page-title");
   const urlEl   = $("page-url");
-  if (titleEl) titleEl.textContent = tab.title || tab.url;
-  if (urlEl)   urlEl.textContent = tab.url;
+  if (titleEl) titleEl.textContent = tab?.title || tab?.url || "Current page";
+  if (urlEl) urlEl.textContent = tab?.url || "";
+  $("open-app-btn")?.addEventListener("click", () => openApp());
+  $("success-open-btn")?.addEventListener("click", () => openApp());
+  $("login-btn")?.addEventListener("click", () => openApp("/login"));
 
   let token = await storedToken();
   if (!token) token = await doRefresh();
@@ -74,6 +88,8 @@ async function savePage(url, note, token) {
     show($("login-state"));
     const badge = $("user-badge");
     if (badge) badge.textContent = "Not logged in";
+    $("login-detail").textContent =
+      "Open Raven AI and sign in. The extension will connect automatically.";
     return;
   }
 
@@ -84,6 +100,8 @@ async function savePage(url, note, token) {
   }
   if (!user) {
     show($("login-state"));
+    $("login-detail").textContent =
+      "Your session needs refreshing. Open Raven AI and sign in again.";
     return;
   }
 
@@ -96,9 +114,16 @@ async function savePage(url, note, token) {
   const noteEl = $("note");
 
   if (btn) btn.addEventListener("click", async () => {
+    if (!tab?.url || !/^https?:\/\//i.test(tab.url)) {
+      if (errEl) {
+        errEl.textContent = "Chrome does not allow extensions to save this page.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
     const note = noteEl?.value?.trim() ?? "";
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Saving…';
+    btn.innerHTML = '<span class="spinner"></span><span>Saving…</span>';
     if (errEl) errEl.style.display = "none";
     try {
       await savePage(tab.url, note, token);
@@ -107,7 +132,7 @@ async function savePage(url, note, token) {
     } catch (err) {
       if (errEl) { errEl.textContent = err.message; errEl.style.display = "block"; }
       btn.disabled = false;
-      btn.textContent = "Save to Raven";
+      btn.innerHTML = '<span>Save to Raven</span>';
     }
   });
 })();

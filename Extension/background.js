@@ -1,5 +1,6 @@
 // extension/background.js
-const DEFAULT_API = "http://localhost:5000/api";
+const DEFAULT_API = "https://raven-ai-backend-3d0d.onrender.com/api";
+const DEFAULT_APP = "https://raven-ai-frontend-3d0d.onrender.com";
 
 async function getApiUrl() {
   const { apiUrl } = await chrome.storage.local.get("apiUrl");
@@ -7,15 +8,17 @@ async function getApiUrl() {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "raven-save-page",
-    title: "Save page to Raven AI 🐦",
-    contexts: ["page"],
-  });
-  chrome.contextMenus.create({
-    id: "raven-save-link",
-    title: "Save link to Raven AI 🐦",
-    contexts: ["link"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "raven-save-page",
+      title: "Save page to Raven AI",
+      contexts: ["page"],
+    });
+    chrome.contextMenus.create({
+      id: "raven-save-link",
+      title: "Save link to Raven AI",
+      contexts: ["link"],
+    });
   });
 });
 
@@ -24,23 +27,45 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const url = info.linkUrl || tab?.url;
   if (!url) return;
 
-  const { accessToken } = await chrome.storage.local.get("accessToken");
+  const { accessToken: storedAccessToken, appUrl } = await chrome.storage.local.get([
+    "accessToken",
+    "appUrl",
+  ]);
   const API = await getApiUrl();
+  let accessToken = storedAccessToken;
 
   if (!accessToken) {
-    // Open login page
-    const { appUrl } = await chrome.storage.local.get("appUrl");
-    chrome.tabs.create({ url: `${appUrl || "http://localhost:5173"}/login` });
+    chrome.tabs.create({ url: `${appUrl || DEFAULT_APP}/login` });
     return;
   }
 
   try {
-    const r = await fetch(`${API}/saves`, {
+    let r = await fetch(`${API}/saves`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
       credentials: "include",
       body: JSON.stringify({ url }),
     });
+    if (r.status === 401) {
+      const refresh = await fetch(`${API}/auth/refresh-token`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const refreshBody = refresh.ok ? await refresh.json() : null;
+      accessToken = refreshBody?.data?.accessToken || refreshBody?.accessToken;
+      if (accessToken) {
+        await chrome.storage.local.set({ accessToken });
+        r = await fetch(`${API}/saves`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          credentials: "include",
+          body: JSON.stringify({ url }),
+        });
+      } else {
+        chrome.tabs.create({ url: `${appUrl || DEFAULT_APP}/login` });
+        return;
+      }
+    }
     if (r.ok) {
       chrome.action.setBadgeText({ text: "✓", tabId: tab?.id });
       chrome.action.setBadgeBackgroundColor({ color: "#16a34a" });
@@ -57,11 +82,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 // Token bridge: receives token from the web app
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === "RAVEN_SET_TOKEN") {
+  if (
+    msg.type === "RAVEN_SET_TOKEN" &&
+    typeof msg.token === "string" &&
+    msg.token.length > 0
+  ) {
     chrome.storage.local.set({
       accessToken: msg.token,
       apiUrl: msg.apiUrl || DEFAULT_API,
-      appUrl: msg.appUrl || "http://localhost:5173",
+      appUrl: msg.appUrl || DEFAULT_APP,
     });
     sendResponse({ ok: true });
   }

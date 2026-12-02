@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Raven AI — Save to Knowledge Vault",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Save any page or link to your Raven AI knowledge vault with one click.",
   "permissions": ["activeTab", "storage", "contextMenus"],
   "host_permissions": [
     "http://localhost:5000/*",
     "http://localhost:5173/*",
-    "https://*/*"
+    "https://raven-ai-backend-3d0d.onrender.com/*",
+    "https://raven-ai-frontend-3d0d.onrender.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -23,7 +24,7 @@
     {
       "matches": [
         "http://localhost:5173/*",
-        "https://your-raven-app.com/*"
+        "https://raven-ai-frontend-3d0d.onrender.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
