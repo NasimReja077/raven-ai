@@ -220,28 +220,62 @@ export const scrapeYoutube = async (url) => {
   if (!videoId) throw new Error("Invalid YouTube URL");
 
   let transcript = "Transcript unavailable.";
+  let title = "";
+  let description = "";
+  let thumbnail = "";
+  let author = "";
+
   try {
-    const data = await YoutubeTranscript.fetchTranscript(videoId);
-    transcript = data.map((s) => s.text).join(" ");
+    const result = await YoutubeTranscript.fetchTranscript(videoId, {
+      videoDetails: true,
+      retries: 2,
+      retryDelay: 500,
+    });
+    transcript = result.segments.map((segment) => segment.text).join(" ");
+    title = result.videoDetails.title || title;
+    description = result.videoDetails.description || description;
+    thumbnail =
+      result.videoDetails.thumbnails?.at(-1)?.url || thumbnail;
+    author = result.videoDetails.author || author;
   } catch (e) {
-    console.warn("YouTube transcript failed:", e.message);
+    console.warn(`YouTube transcript unavailable for ${videoId}:`, e.message);
   }
 
-  // Fetch basic metadata
-  
-  let title = "",
-    description = "",
-    thumbnail = "";
+  // The watch page may be unavailable to datacenter IPs; try its public oEmbed
+  // endpoint below if it does not provide complete metadata.
   try {
     const res = await axios.get(`https://www.youtube.com/watch?v=${videoId}`, {
       timeout: 10000,
       headers: { "User-Agent": "Mozilla/5.0 (compatible; RavenBot/1.0)" },
     });
     const $ = cheerio.load(res.data);
-    title = $('meta[property="og:title"]').attr("content") || "";
-    description = $('meta[property="og:description"]').attr("content") || "";
-    thumbnail = $('meta[property="og:image"]').attr("content") || "";
-  } catch {}
+    title ||= $('meta[property="og:title"]').attr("content") || "";
+    description ||= $('meta[property="og:description"]').attr("content") || "";
+    thumbnail ||= $('meta[property="og:image"]').attr("content") || "";
+  } catch (error) {
+    console.warn(`YouTube page metadata unavailable for ${videoId}:`, error.message);
+  }
+
+  if (!title || !thumbnail || !author) {
+    try {
+      const oEmbedUrl = new URL("https://www.youtube.com/oembed");
+      oEmbedUrl.searchParams.set("url", `https://www.youtube.com/watch?v=${videoId}`);
+      oEmbedUrl.searchParams.set("format", "json");
+      const response = await fetch(oEmbedUrl, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) {
+        throw new Error(`YouTube oEmbed returned HTTP ${response.status}`);
+      }
+      const metadata = await response.json();
+      title ||= metadata.title || "";
+      thumbnail ||= metadata.thumbnail_url || "";
+      author ||= metadata.author_name || "";
+    } catch (error) {
+      console.warn(`YouTube oEmbed metadata unavailable for ${videoId}:`, error.message);
+    }
+  }
 
   return {
     title: title || "YouTube Video",
@@ -250,7 +284,7 @@ export const scrapeYoutube = async (url) => {
     content: transcript,
     siteName: "YouTube",
     favicon: "https://www.youtube.com/favicon.ico",
-    author: "",
+    author,
     wordCount: transcript.split(/\s+/).length,
     headings: [],
     platform: "youtube",
