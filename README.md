@@ -281,9 +281,7 @@ PORT=5000
 MONGODB_URI=your_mongodb_uri
 JWT_SECRET=your_jwt_secret
 JWT_REFRESH_SECRET=your_jwt_refresh_secret
-JWT_EXPIRE=7d
-JWT_REFRESH_EXPIRE=30d
-JWT_COOKIE_EXPIRE=30
+OTP_SECRET=your_otp_secret
 
 # Redis
 REDIS_URL=redis://default:password@host:6379
@@ -293,31 +291,72 @@ CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-REDIS_URL=your_redis_url
+# Google OAuth
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
 
 # AI
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-20b
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 GEMINI_EMBED_MODEL=gemini-embedding-001
 
+# Pinecone
 PINECONE_API_KEY=your_pinecone_key
 PINECONE_INDEX=raven
+PINECONE_NAMESPACE=__default__
+PINECONE_EMBEDDING_FIELD=embedding
+PINECONE_TEXT_FIELD=text
+# Optional: use the host from this exact index to skip describeIndex lookup.
+# PINECONE_INDEX_HOST=your-index-host.svc.region.pinecone.io
 
 # Email (Gmail App Password)
 EMAIL_USER=your.email@gmail.com
 EMAIL_PASS=your_app_password
 EMAIL_FROM_TEAM_NAME=Raven AI Team
+EMAIL_MAX_ATTEMPTS=4
+EMAIL_RETRY_DELAY_MS=10000
+EMAIL_WORKER_CONCURRENCY=5
+EMAIL_FALLBACK_DIRECT=true
+
+# Local development runs workers separately. Render Free can run them in the API.
+RUN_WORKERS=false
+SAVE_WORKER_CONCURRENCY=1
+
+# Optional: only set if Puppeteer cannot find its installed Chrome.
+# Find its executable path with: npx puppeteer browsers list
+# PUPPETEER_EXECUTABLE_PATH=/absolute/path/to/chrome
 
 # Frontend URL (for CORS + email links)
 FRONTEND_URL=http://localhost:5173
 ```
 
-Embeddings use 1024 dimensions to remain compatible with existing Pinecone
-indexes. Existing Mistral vectors should be re-embedded with Gemini after
-deploying this provider change. Reprocess each saved item with the authenticated
-`POST /api/saves/:id/reprocess` endpoint to replace its old embedding.
+`EMAIL_MAX_ATTEMPTS` defaults to `4`; it is the number of delivery attempts
+before an email is moved to the dead-letter queue. `EMAIL_FALLBACK_DIRECT`
+defaults to `true`: if RabbitMQ is unavailable, the API attempts direct email
+delivery. Set it to `false` to fail the email request instead. The direct
+fallback requires valid SMTP credentials.
+
+`PUPPETEER_EXECUTABLE_PATH` is optional. Puppeteer normally locates the Chrome
+binary installed by `npx puppeteer browsers install chrome`. If it cannot,
+run `npx puppeteer browsers list` and set this variable to the full executable
+path shown for Chrome on that machine.
+
+The backend generates Gemini embeddings with 1024 dimensions. The Pinecone
+index must accept that dimension, and its embedding/text field names must match
+`PINECONE_EMBEDDING_FIELD` and `PINECONE_TEXT_FIELD`. The backend currently
+generates embeddings itself; `PINECONE_USE_INTEGRATED_EMBED` is not a supported
+backend setting. If saves were previously embedded with a different provider,
+reprocess them with the authenticated `POST /api/saves/:id/reprocess` endpoint
+to generate and store their embeddings using the current Gemini configuration.
+
+For Render Free, set `RUN_WORKERS=true` and `SAVE_WORKER_CONCURRENCY=1` in the
+backend service environment so it processes save jobs in the same web service.
+For local development, leave `RUN_WORKERS=false` and start the worker processes
+separately as shown below. The default save-worker concurrency is `3` when the
+setting is omitted.
 
 In another terminal, start the email worker (and, if needed, the save-processing
 worker):
@@ -397,7 +436,7 @@ CLOUDINARY_API_SECRET=...
 GROQ_API_KEY=...
 GROQ_MODEL=openai/gpt-oss-20b
 GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 GEMINI_EMBED_MODEL=gemini-embedding-001
 PINECONE_API_KEY=...
 PINECONE_INDEX=raven-embeddings
