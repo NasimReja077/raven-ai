@@ -28,8 +28,6 @@ services:
         value: __default__
       - key: PINECONE_TEXT_FIELD
         value: chunk_text
-      - key: PINECONE_USE_INTEGRATED_EMBED
-        value: "true"
       - key: PINECONE_EMBEDDING_FIELD
         value: embedding
 
